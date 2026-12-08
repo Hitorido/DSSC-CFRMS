@@ -1,9 +1,10 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-auth-page="login">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="{% static 'js/auth-page-transition.js' %}?v=1"></script>
   <script>
     (function () {
       var preference = 'system';
@@ -26,7 +27,7 @@
     rel="stylesheet"
     href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
   >
-  <link rel="stylesheet" href="{% static 'css/cfrms.css' %}?v=55">
+  <link rel="stylesheet" href="{% static 'css/cfrms.css' %}?v=60">
   {% include "includes/loading_head.html" %}
 </head>
 <body>
@@ -38,7 +39,9 @@
       <div class="cfrms-auth-orbit cfrms-auth-orbit-one" aria-hidden="true"></div>
       <div class="cfrms-auth-orbit cfrms-auth-orbit-two" aria-hidden="true"></div>
       <div class="cfrms-auth-brand">
-        <img src="{% static 'images/dssc-seal.png' %}" alt="Davao del Sur State College seal" class="cfrms-auth-brand-logo">
+        <span class="cfrms-brand-logo-shine cfrms-auth-brand-logo-wrap">
+          <img src="{% static 'images/dssc-seal.png' %}" alt="Davao del Sur State College seal" class="cfrms-auth-brand-logo">
+        </span>
         <span><strong>DSSC</strong><small>Davao del Sur State College</small></span>
       </div>
       <div class="cfrms-auth-visual-copy">
@@ -46,11 +49,19 @@
         <h2>Campus spaces,<br><em>made simple.</em></h2>
         <p>Find and reserve DSSC facilities.</p>
       </div>
+      <figure class="cfrms-auth-calendar-card">
+        <span class="cfrms-auth-calendar-badge"><i class="bi bi-stars" aria-hidden="true"></i> Plan your week</span>
+        <figcaption><span>WEEKLY SCHEDULE</span><i class="bi bi-calendar3" aria-hidden="true"></i></figcaption>
+        <img src="{% static 'images/calendario.svg' %}"
+             alt="Weekly campus facility schedule with time slots and reservations."
+             decoding="async">
+      </figure>
     </aside>
 
   <section class="cfrms-login-card cfrms-auth-card" aria-labelledby="authTitle">
     <div class="cfrms-auth-heading-row">
       <div class="cfrms-auth-heading">
+          <p class="cfrms-auth-login-welcome">Welcome back to DSSC</p>
           <h1 id="authTitle">Sign in</h1>
       </div>
     </div>
@@ -130,7 +141,7 @@
 
     <p class="cfrms-auth-switch text-center mt-3 mb-0">
       No account yet?
-      <a href="{% url 'accounts:register' %}" class="fw-semibold">Create an account <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      <a href="{% url 'accounts:register' %}" class="fw-semibold" data-auth-transition-to="register">Create an account <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
     </p>
 
   </section>
