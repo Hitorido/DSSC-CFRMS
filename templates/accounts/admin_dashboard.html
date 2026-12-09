@@ -18,6 +18,10 @@
   Manage CFRMS account roles and monitor campus activity. Access is based on your CFRMS Admin role.
 </p>
 
+{% if not analytics_overview %}
+<div class="alert alert-danger" role="alert">Analytics could not be computed. Account management below still works.</div>
+{% endif %}
+
 {% if analytics_overview %}
 <div class="alert {% if analytics_data_scope == 'mixed' %}alert-warning{% else %}alert-info{% endif %}" role="status">
   <i class="bi bi-database me-2"></i>
@@ -38,35 +42,42 @@
     {% include "includes/data_source_indicator.html" with data_source=analytics_data_source class="badge-inline" %}
   </div>
 
-  <div class="row g-3 mb-4">
-    <div class="col-12 col-sm-6 col-xl-3">
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-xl-3">
       <div class="cfrms-card p-3 h-100">
         <div class="text-muted small">Total reservations</div>
         <div class="fs-3 fw-bold">{{ analytics_overview.total_reservations }}</div>
         <small class="text-muted">{{ analytics_overview.synthetic_count }} synthetic · {{ analytics_overview.operational_count }} operational</small>
       </div>
     </div>
-    <div class="col-12 col-sm-6 col-xl-3">
+    <div class="col-6 col-xl-3">
       <div class="cfrms-card p-3 h-100">
         <div class="text-muted small">Scheduled-hour utilization</div>
         <div class="fs-3 fw-bold">{{ analytics_overview.scheduled_hour_utilization_percent }}%</div>
-        <small class="text-muted">Booked hours / operating hours</small>
+        <small class="text-muted">Booked hours ÷ Mon–Sat 07:00–18:00. Not occupancy.</small>
       </div>
     </div>
-    <div class="col-12 col-sm-6 col-xl-3">
+    <div class="col-6 col-xl-3">
+      <div class="cfrms-card p-3 h-100">
+        <div class="text-muted small">Peak facility / weekday / hour</div>
+        <div class="fs-5 fw-bold text-truncate">{{ analytics_overview.peak_facility }}</div>
+        <small class="text-muted">{{ analytics_overview.peak_weekday }} · {{ analytics_overview.top_booked_time }}</small>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
       <div class="cfrms-card p-3 h-100">
         <div class="text-muted small">Approval rate</div>
         <div class="fs-3 fw-bold">{{ analytics_overview.approval_rate_percent }}%</div>
         <small class="text-muted">Approved + completed among reviewed</small>
       </div>
     </div>
-    <div class="col-12 col-sm-6 col-xl-3">
-      <div class="cfrms-card p-3 h-100">
-        <div class="text-muted small">Peak request hour</div>
-        <div class="fs-3 fw-bold">{{ analytics_overview.top_booked_time }}</div>
-        <small class="text-muted">Most requested start time</small>
-      </div>
-    </div>
+  </div>
+  <div class="row g-3 mb-4">
+    <div class="col"><div class="cfrms-card p-3 text-center"><div class="text-muted small">Pending</div><div class="fs-4 fw-bold">{{ analytics_overview.pending_count }}</div></div></div>
+    <div class="col"><div class="cfrms-card p-3 text-center"><div class="text-muted small">Approved</div><div class="fs-4 fw-bold">{{ analytics_overview.approved_count }}</div></div></div>
+    <div class="col"><div class="cfrms-card p-3 text-center"><div class="text-muted small">Completed</div><div class="fs-4 fw-bold">{{ analytics_overview.completed_count }}</div></div></div>
+    <div class="col"><div class="cfrms-card p-3 text-center"><div class="text-muted small">Rejected</div><div class="fs-4 fw-bold">{{ analytics_overview.rejected_count }}</div></div></div>
+    <div class="col"><div class="cfrms-card p-3 text-center"><div class="text-muted small">Cancelled</div><div class="fs-4 fw-bold">{{ analytics_overview.cancelled_count }}</div></div></div>
   </div>
 
   <div class="row g-3 mb-4">
@@ -78,11 +89,38 @@
     </div>
     <div class="col-lg-8">
       <div class="cfrms-card p-3 h-100">
-        <h3 class="h6">Monthly reservation volume</h3>
+        <h3 class="h6">Monthly reservation volume (last 12 months)</h3>
         <canvas id="monthlyVolumeChart" height="90"></canvas>
       </div>
     </div>
   </div>
+  {% if descriptive_analytics.peak_weekdays or descriptive_analytics.maintenance %}
+  <div class="row g-3 mb-2">
+    <div class="col-md-6">
+      <div class="cfrms-card p-3 h-100">
+        <h3 class="h6">Peak booking weekdays</h3>
+        <ul class="list-unstyled small mb-0">
+          {% for row in descriptive_analytics.peak_weekdays %}
+          <li class="d-flex justify-content-between"><span>{{ row.day }}</span><span>{{ row.count }} requests</span></li>
+          {% empty %}
+          <li class="text-muted">No weekday pattern available.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="cfrms-card p-3 h-100">
+        <h3 class="h6">Maintenance records on file</h3>
+        <p class="mb-1 small">Scheduled {{ descriptive_analytics.maintenance.scheduled }} · Completed {{ descriptive_analytics.maintenance.completed }} · Cancelled {{ descriptive_analytics.maintenance.cancelled }}</p>
+        {% if descriptive_analytics.maintenance.facilities_under_maintenance %}
+        <p class="small mb-0">Status MAINTENANCE: {{ descriptive_analytics.maintenance.facilities_under_maintenance|join:", " }}</p>
+        {% else %}
+        <p class="small text-muted mb-0">No facility currently has status Under Maintenance. Equipment condition is shown only when recorded.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
 </section>
 {% endif %}
 
@@ -92,15 +130,23 @@
   <div class="cfrms-card">
     <div class="card-header-bar d-flex align-items-center justify-content-between gap-2 flex-wrap">
       <span id="demandForecastHeading">
-        <i class="bi bi-graph-up-arrow me-2"></i>Predictive analytics · confirmed demand forecast
+        <i class="bi bi-graph-up-arrow me-2"></i>Predictive analytics · confirmed demand
       </span>
       <div class="d-flex align-items-center gap-2 flex-wrap">
-        <span class="badge bg-light text-dark fw-normal">R² {{ demand_forecast_data.confidence|floatformat:0 }}%</span>
+        <span class="badge {% if demand_forecast_data.reliability == 'High' %}bg-success{% elif demand_forecast_data.reliability == 'Moderate' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+          Reliability: {{ demand_forecast_data.reliability|default:"Low" }}
+        </span>
         {% include "includes/data_source_indicator.html" with data_source=analytics_data_source class="badge-inline" %}
       </div>
     </div>
     <div class="p-4">
-      <p class="small text-muted mb-3">{{ demand_forecast_data.method }} Slope: {{ demand_forecast_data.trend_slope }} confirmed reservations per month. Confirmed = Approved + Completed only.</p>
+      <div class="row g-3 mb-3">
+        <div class="col-6 col-lg-3"><div class="text-muted small">30-day forecast</div><div class="fs-4 fw-bold">{% if demand_forecast_data.forecast_30_day != None %}{{ demand_forecast_data.forecast_30_day }}{% else %}n/a{% endif %}</div><small class="text-muted">Confirmed reservations</small></div>
+        <div class="col-6 col-lg-3"><div class="text-muted small">90-day forecast</div><div class="fs-4 fw-bold">{% if demand_forecast_data.forecast_90_day != None %}{{ demand_forecast_data.forecast_90_day }}{% else %}n/a{% endif %}</div><small class="text-muted">Confirmed reservations</small></div>
+        <div class="col-6 col-lg-3"><div class="text-muted small">Direction</div><div class="fs-5 fw-bold">{{ demand_forecast_data.direction|default:"Unknown" }}</div><small class="text-muted">Selected: {{ demand_forecast_data.selected_model|default:"none" }}</small></div>
+        <div class="col-6 col-lg-3"><div class="text-muted small">Holdout error</div><div class="small">MAE {{ demand_forecast_data.mae|default:"n/a" }} · baseline {{ demand_forecast_data.baseline_mae|default:"n/a" }}</div><small class="text-muted">WAPE {% if demand_forecast_data.wape != None %}{% widthratio demand_forecast_data.wape 1 100 %}%{% else %}n/a{% endif %} · in-sample R² {{ demand_forecast_data.r_squared_in_sample|default:"n/a" }} (fit, not confidence)</small></div>
+      </div>
+      <p class="small mb-3">{{ demand_forecast_data.reliability_reason }} {{ demand_forecast_data.method }} Band is ±1.96 × holdout residual SD when residuals exist. Synthetic patterns are not actual DSSC history.</p>
       <canvas id="demandForecastChart" height="80"></canvas>
     </div>
   </div>
@@ -183,7 +229,8 @@ document.addEventListener('DOMContentLoaded', function() {
   const forecastCtx = document.getElementById('demandForecastChart');
   if (forecastCtx && forecastPayload.historical_data) {
     const historicalData = forecastPayload.historical_data;
-    const forecastData = forecastPayload.forecast_data;
+    const forecastData = forecastPayload.forecast_data || [];
+    const pad = Array(historicalData.length).fill(null);
     new Chart(forecastCtx, {
       type: 'line',
       data: {
@@ -195,21 +242,38 @@ document.addEventListener('DOMContentLoaded', function() {
             borderColor: '#0066cc',
             backgroundColor: 'rgba(0, 102, 204, 0.05)',
             fill: true,
-            tension: 0.3
+            tension: 0.2
           },
           {
             label: 'Forecast',
-            data: Array(historicalData.length).fill(null).concat(forecastData.map(item => item.forecast)),
+            data: pad.concat(forecastData.map(item => item.forecast)),
             borderColor: '#28a745',
             borderDash: [5, 5],
             fill: false,
-            tension: 0.3
+            tension: 0.2
+          },
+          {
+            label: 'Interval upper',
+            data: pad.concat(forecastData.map(item => item.upper)),
+            borderColor: 'rgba(40, 167, 69, 0.35)',
+            pointRadius: 0,
+            fill: false,
+            tension: 0.2
+          },
+          {
+            label: 'Interval lower',
+            data: pad.concat(forecastData.map(item => item.lower)),
+            borderColor: 'rgba(40, 167, 69, 0.35)',
+            pointRadius: 0,
+            fill: false,
+            tension: 0.2
           }
         ]
       },
       options: {
         scales: {
-          y: { beginAtZero: true, title: { display: true, text: 'Confirmed reservations' } }
+          y: { beginAtZero: true, title: { display: true, text: 'Confirmed reservations / month' } },
+          x: { title: { display: true, text: 'Month' } }
         }
       }
     });
@@ -290,6 +354,7 @@ document.addEventListener('DOMContentLoaded', function() {
               </span>
             </div>
             <p class="text-muted small mb-2">{{ rec.description }}</p>
+            {% if rec.evidence %}<p class="small mb-2"><strong>Evidence:</strong> {{ rec.evidence }}</p>{% endif %}
             <div class="row g-2">
               <div class="col-md-6">
                 <small><strong>Action:</strong> {{ rec.action }}</small>

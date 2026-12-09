@@ -767,7 +767,7 @@ def admin_dashboard_view(request):
     descriptive_analytics = None
     predictive_analytics = None
     system_calendar_weeks = None
-    recommendations = None
+    recommendations = []
     is_using_synthetic_data = False
     analytics_data_source = ''
     status_chart_json = '[]'
@@ -790,17 +790,35 @@ def admin_dashboard_view(request):
             'total_reservations': descriptive_analytics['total_reservations'],
             'synthetic_count': descriptive_analytics['synthetic_count'],
             'operational_count': descriptive_analytics['operational_count'],
+            'pending_count': descriptive_analytics['pending_count'],
+            'approved_count': descriptive_analytics['approved_count'],
+            'completed_count': descriptive_analytics['completed_count'],
+            'rejected_count': descriptive_analytics['rejected_count'],
+            'cancelled_count': descriptive_analytics['cancelled_count'],
             'approval_rate_percent': descriptive_analytics['approval_rate_percent'],
+            'rejection_rate_percent': descriptive_analytics['rejection_rate_percent'],
             'scheduled_hour_utilization_percent': descriptive_analytics['avg_scheduled_hour_utilization_percent'],
             'peak_facility': descriptive_analytics['peak_facility'],
+            'peak_weekday': descriptive_analytics['peak_weekday'],
             'top_booked_time': descriptive_analytics['peak_hour_label'],
         }
         demand_forecast_data = {
             'historical_data': predictive_analytics['historical_data'],
             'forecast_data': predictive_analytics['forecast_data'],
-            'confidence': predictive_analytics['confidence'] * 100,
             'method': predictive_analytics['method'],
+            'selected_model': predictive_analytics['selected_model'],
             'trend_slope': predictive_analytics['trend_slope'],
+            'reliability': predictive_analytics['reliability'],
+            'reliability_reason': predictive_analytics['reliability_reason'],
+            'mae': predictive_analytics['mae'],
+            'wape': predictive_analytics['wape'],
+            'baseline_mae': predictive_analytics['baseline_mae'],
+            'r_squared_in_sample': predictive_analytics['r_squared_in_sample'],
+            'holdout_weeks': predictive_analytics['holdout_weeks'],
+            'forecast_30_day': predictive_analytics['forecast_30_day'],
+            'forecast_90_day': predictive_analytics['forecast_90_day'],
+            'direction': predictive_analytics['direction'],
+            'confidence': None,
         }
         recommendations = bundle['prescriptive']['recommendations']
         status_chart_json = json.dumps(descriptive_analytics['status_distribution'])
