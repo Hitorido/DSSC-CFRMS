@@ -25,11 +25,66 @@
 
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-  <link rel="stylesheet" href="{% static 'css/cfrms.css' %}?v=55">
+  <link rel="stylesheet" href="{% static 'css/cfrms.css' %}?v=67">
   {% include "includes/loading_head.html" %}
   {% block extra_css %}{% endblock %}
 </head>
 <body>
+<svg class="cfrms-icon-filters" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="dashboardEducationGifTint" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0 0 0 0 0.251  0 0 0 0 0.749  0 0 0 0 0.816  -0.2126 -0.7152 -0.0722 1 0" />
+    </filter>
+    <filter id="dashboardBuildingGifTintLight" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0 0 0 0 0.122  0 0 0 0 0.4  0 0 0 0 0.561  -0.2126 -0.7152 -0.0722 1 0" />
+    </filter>
+    <filter id="dashboardBuildingGifTintDark" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0 0 0 0 0.624  0 0 0 0 0.847  0 0 0 0 0.941  -0.2126 -0.7152 -0.0722 1 0" />
+    </filter>
+    <filter id="dashboardCalendarGifTintBlueLight" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0 0 0 0 0.122  0 0 0 0 0.4  0 0 0 0 0.561  -0.2126 -0.7152 -0.0722 1 0" />
+    </filter>
+    <filter id="dashboardCalendarGifTintBlueDark" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0 0 0 0 0.624  0 0 0 0 0.847  0 0 0 0 0.941  -0.2126 -0.7152 -0.0722 1 0" />
+    </filter>
+    <filter id="dashboardCalendarGifTintVioletLight" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0 0 0 0 0.443  0 0 0 0 0.314  0 0 0 0 0.643  -0.2126 -0.7152 -0.0722 1 0" />
+    </filter>
+    <filter id="dashboardCalendarGifTintVioletDark" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0 0 0 0 0.8  0 0 0 0 0.706  0 0 0 0 0.961  -0.2126 -0.7152 -0.0722 1 0" />
+    </filter>
+    <filter id="dashboardCalendarGifTintGreenLight" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0 0 0 0 0.137  0 0 0 0 0.447  0 0 0 0 0.278  -0.2126 -0.7152 -0.0722 1 0" />
+    </filter>
+    <filter id="dashboardCalendarGifTintGreenDark" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0 0 0 0 0.6  0 0 0 0 0.867  0 0 0 0 0.702  -0.2126 -0.7152 -0.0722 1 0" />
+    </filter>
+    <filter id="dashboardHourglassGifTintAmberLight" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0 0 0 0 0.533  0 0 0 0 0.333  0 0 0 0 0.043  -0.2126 -0.7152 -0.0722 1 0" />
+    </filter>
+    <filter id="dashboardHourglassGifTintAmberDark" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 0.82  0 0 0 0 0.51  -0.2126 -0.7152 -0.0722 1 0" />
+    </filter>
+    <filter id="dashboardAssignGifTintLight" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0 0 0 0 0.361  0 0 0 0 0.408  0 0 0 0 0.663  -0.2126 -0.7152 -0.0722 1 0" />
+    </filter>
+    <filter id="dashboardAssignGifTintDark" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0 0 0 0 0.69  0 0 0 0 0.722  0 0 0 0 0.941  -0.2126 -0.7152 -0.0722 1 0" />
+    </filter>
+    <filter id="dashboardRoleRepairTintLight" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0 0 0 0 0.663  0 0 0 0 0.396  0 0 0 0 0.094  -0.2126 -0.7152 -0.0722 1 0" />
+    </filter>
+    <filter id="dashboardRoleRepairTintDark" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0 0 0 0 0.941  0 0 0 0 0.71  0 0 0 0 0.427  -0.2126 -0.7152 -0.0722 1 0" />
+    </filter>
+    <filter id="dashboardAdminGifTintLight" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0 0 0 0 0.439  0 0 0 0 0.314  0 0 0 0 0.647  -0.2126 -0.7152 -0.0722 1 0" />
+    </filter>
+    <filter id="dashboardAdminGifTintDark" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0 0 0 0 0.765  0 0 0 0 0.647  0 0 0 0 0.933  -0.2126 -0.7152 -0.0722 1 0" />
+    </filter>
+  </defs>
+</svg>
 {% include "includes/loading_shell.html" with loading_shell="app" loading_page=request.resolver_match.url_name %}
 
 <header class="cfrms-topbar">
@@ -39,7 +94,9 @@
   </button>
   {% endif %}
   <a href="{% url 'home' %}" class="brand">
-    <img src="{% static 'images/dssc-seal.png' %}" alt="Davao del Sur State College seal" class="brand-logo">
+    <span class="cfrms-brand-logo-shine">
+      <img src="{% static 'images/dssc-seal.png' %}" alt="Davao del Sur State College seal" class="brand-logo">
+    </span>
     <span>
       <span class="brand-sub">Davao del Sur State College</span>
       Campus Facility Reservation &amp; Management System

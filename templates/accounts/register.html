@@ -1,9 +1,10 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-auth-page="register">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="{% static 'js/auth-page-transition.js' %}?v=1"></script>
   <script>
     (function () {
       var preference = 'system';
@@ -26,7 +27,7 @@
     rel="stylesheet"
     href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
   >
-  <link rel="stylesheet" href="{% static 'css/cfrms.css' %}?v=55">
+  <link rel="stylesheet" href="{% static 'css/cfrms.css' %}?v=60">
   {% include "includes/loading_head.html" %}
 </head>
 <body>
@@ -38,7 +39,9 @@
       <div class="cfrms-auth-orbit cfrms-auth-orbit-one" aria-hidden="true"></div>
       <div class="cfrms-auth-orbit cfrms-auth-orbit-two" aria-hidden="true"></div>
       <div class="cfrms-auth-brand">
-        <img src="{% static 'images/dssc-seal.png' %}" alt="Davao del Sur State College seal" class="cfrms-auth-brand-logo">
+        <span class="cfrms-brand-logo-shine cfrms-auth-brand-logo-wrap">
+          <img src="{% static 'images/dssc-seal.png' %}" alt="Davao del Sur State College seal" class="cfrms-auth-brand-logo">
+        </span>
         <span><strong>DSSC</strong><small>Davao del Sur State College</small></span>
       </div>
       <div class="cfrms-auth-visual-copy">
@@ -46,6 +49,12 @@
         <h2>Campus spaces,<br><em>made simple.</em></h2>
         <p>Reserve the spaces you need.</p>
       </div>
+      <figure class="cfrms-auth-register-art">
+        <figcaption><span>YOUR DSSC ACCOUNT</span><i class="bi bi-person-plus" aria-hidden="true"></i></figcaption>
+        <img src="{% static 'images/green-login.svg' %}"
+             alt="Illustration of an account sign-in form with username and password fields."
+             decoding="async">
+      </figure>
     </aside>
 
   <section class="cfrms-login-card cfrms-auth-card" aria-labelledby="authTitle">
@@ -211,7 +220,7 @@
     {# ── Link back to login ────────────────────────────────────────── #}
     <p class="cfrms-auth-switch text-center mb-0">
       Already have an account?
-      <a href="{% url 'accounts:login' %}" class="fw-semibold">Sign in <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      <a href="{% url 'accounts:login' %}" class="fw-semibold" data-auth-transition-to="login">Sign in <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
     </p>
 
   </section>
