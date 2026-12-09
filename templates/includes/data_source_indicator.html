@@ -1,0 +1,60 @@
+{% comment %}
+Data Source Indicator Component
+
+Displays a badge and tooltip indicating the source of analytics data.
+Supports classifications: synthetic, real, mixed, unknown, unverified.
+
+Usage:
+  {% include "includes/data_source_indicator.html" with data_source=data_source_field class="badge-inline" %}
+  
+Parameters:
+  - data_source: The _data_source field from analytics API response or backend context
+                 Can be a string (synthetic_test_data) or Dict with metadata
+  - class: CSS class for styling (optional) - defaults to "badge-inline"
+  
+Supported _data_source formats:
+  - "synthetic_test_data: ..." - Full message from backend indicator
+  - "real_data: ..." - Real institutional data
+  - "mixed_data: ..." - Mixed real and synthetic
+  - "unknown_source: ..." - Cannot determine source
+  - null/empty - No source information available
+{% endcomment %}
+
+{% if data_source %}
+  {% if "synthetic_test_data" in data_source %}
+  <span class="data-source-indicator {{ class|default:'badge-inline' }} badge-synthetic" 
+        title="{{ data_source|truncatewords:30 }}" 
+        data-toggle="tooltip" 
+        data-bs-placement="top">
+    <i class="bi bi-database me-1"></i>Synthetic Data
+  </span>
+  {% elif "real_data" in data_source %}
+  <span class="data-source-indicator {{ class|default:'badge-inline' }} badge-real" 
+        title="{{ data_source|truncatewords:30 }}" 
+        data-toggle="tooltip" 
+        data-bs-placement="top">
+    <i class="bi bi-check-circle me-1"></i>Real Data
+  </span>
+  {% elif "mixed_data" in data_source %}
+  <span class="data-source-indicator {{ class|default:'badge-inline' }} badge-mixed" 
+        title="{{ data_source|truncatewords:30 }}" 
+        data-toggle="tooltip" 
+        data-bs-placement="top">
+    <i class="bi bi-exclamation-triangle me-1"></i>Mixed Data
+  </span>
+  {% elif "unknown_source" in data_source or "unverified" in data_source %}
+  <span class="data-source-indicator {{ class|default:'badge-inline' }} badge-unknown" 
+        title="{{ data_source|truncatewords:30 }}" 
+        data-toggle="tooltip" 
+        data-bs-placement="top">
+    <i class="bi bi-question-circle me-1"></i>Unknown Source
+  </span>
+  {% else %}
+  <span class="data-source-indicator {{ class|default:'badge-inline' }} badge-unverified" 
+        title="{{ data_source|truncatewords:30 }}" 
+        data-toggle="tooltip" 
+        data-bs-placement="top">
+    <i class="bi bi-info-circle me-1"></i>Unverified
+  </span>
+  {% endif %}
+{% endif %}

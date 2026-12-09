@@ -1,0 +1,150 @@
+# GITHUB PUSH MANIFEST - DSSC-CFRMS (develop branch)
+# Branch: develop | Status: Ready for user approval | Django checks: PASS (0 issues)
+
+## FILES TO BE STAGED (19 modified + 3 deleted)
+
+### CORE APPLICATION CODE (Safe to push)
+- facilities/admin.py                      | +139 / -11   | Equipment admin + refined exception handling
+- facilities/models.py                     | +183 / -0    | EquipmentType, FacilityEquipment models
+- analytics/services.py                    | +1575 / -300 | Analytics functions + 3 blocker fixes
+- analytics/views.py                       | +384 / -59   | Analytics endpoints
+- analytics/urls.py                        | +9 / -0      | Analytics routes
+- analytics/forecasting.py                 | +24 / -20    | Forecasting improvements
+- analytics/test_views.py                  | +281 / -0    | Analytics view tests
+
+### CONFIGURATION & DEPENDENCIES
+- requirements.txt                         | +3 / -1      | Updated dependencies
+- config/settings_test.py                  | +92 / -16    | Test settings enhancements
+- .env.example                             | +17 / -0     | Environment template
+- .gitignore                               | +4 / -0      | Enhanced security
+
+### FRONTEND (UI/UX improvements)
+- templates/base.html                      | +2 / -0      | Base template update
+- templates/accounts/admin_dashboard.html  | +62 / -15    | Dashboard enhancement
+- static/css/cfrms.css                     | +138 / -0    | CSS improvements
+- CONTRIBUTING.md                          | +61 / -11    | Contribution guidelines
+
+### INTENTIONAL DELETIONS (Temporary/test scripts)
+- check_cloud_data.py (deleted)            | -62 lines
+- test_api.py (deleted)                    | -63 lines
+- test_monthly_calendar_manual.py (deleted)| -294 lines
+- verify_production_database.py (deleted)  | -223 lines
+
+## MIGRATION FILE HANDLING
+
+facilities/migrations/0005_equipment_tracking.py
+- Status: Untracked (not in git history yet)
+- Content: New migration with EquipmentType and FacilityEquipment models
+- Safety: Non-destructive (CreateModel operations only)
+- Status on Aiven: NOT applied (confirmed via latest migration check: 0004_add_facility_details)
+- Action: Can be pushed; will NOT auto-apply; requires explicit migration command on Aiven
+
+## SAFETY VERIFICATION
+
+✅ Django system checks: 0 issues
+✅ .env NOT staged (confirmed in .gitignore)
+✅ Credentials NOT in diffs (verified - no AVNS_, passwords, tokens found)
+✅ Local databases NOT staged (db.sqlite3.local properly ignored)
+✅ Generated reports excluded (~80 files)
+✅ IDE spec files excluded
+✅ Temporary scripts deleted and not staged
+✅ Branch: develop (not main/master)
+✅ Exception handling narrowed: ProgrammingError specifically caught
+✅ Migration 0005 ready but not auto-applied to Aiven
+
+## KEY IMPROVEMENTS IN THIS PUSH
+
+Equipment Management:
+- Add EquipmentType and FacilityEquipment models for comprehensive tracking
+- Create migration 0005_equipment_tracking.py (ready, not applied to Aiven)
+- Implement equipment admin interfaces with operational status tracking
+
+Analytics Enhancements:
+- Expand analytics with predictive and prescriptive analytics
+- Add facility demand analysis with equipment integration
+- Implement maintenance pattern analysis and equipment health scoring
+
+Critical Bug Fixes:
+1. facilities/admin.py - Fix equipment_count crash when migration 0005 not applied
+   - Changed: except Exception: → except (AttributeError, ProgrammingError):
+   - Now gracefully handles missing equipment table
+2. analytics/services.py - Fix get_facility_demand() crash when equipment table missing
+3. analytics/services.py - Fix database routing fallbacks (confirmed safe)
+
+Database Routing:
+- Analytics queries route to 'default' database (Aiven) when analytics alias not configured
+- All analytics operations filtered by is_synthetic=True (test data only)
+- Fallback behavior intentional and consistent with project architecture
+
+## FILES NOT BEING STAGED (Correctly excluded)
+
+IDE/Spec Files:
+- .kiro/specs/analytics-enhancement-implementation/
+- .kiro/specs/analytics-calendar-integration/
+- .kiro/specs/facility-analytics-calendars/
+- .kiro/specs/list-pagination-filtering/
+
+Generated Documentation/Reports (~80 files):
+- ANALYTICS_*.md, DEFENSE_*.md, PHASE_5_*.md, etc.
+- TESTING.md, VERIFICATION_CHECKLIST.txt
+
+Temporary Scripts & Demo Files:
+- demo_*.py, demo_*.sh, run_demo.*, quick_*.py, final_*.py, validate_*.py
+- test.py, analytics/test_improvements.py
+
+Configuration Overrides:
+- config/settings_local_smoke.py, config/settings_test_sqlite.py, demo_settings.py
+
+Local Databases:
+- db.sqlite3.local (properly ignored)
+
+Credentials:
+- .env (confirmed NOT tracked and NOT staged)
+
+## PROPOSED COMMIT MESSAGE
+
+feat: equipment tracking + analytics enhancements + admin fixes
+
+**Equipment Management**
+- Add EquipmentType and FacilityEquipment models for comprehensive equipment tracking
+- Create migration 0005_equipment_tracking.py (not yet applied to Aiven)
+- Implement equipment admin interfaces with operational status tracking
+- Add equipment summary and analytics integration
+
+**Analytics Improvements**
+- Expand analytics service layer with predictive and prescriptive analytics
+- Add facility demand analysis with equipment status integration
+- Implement maintenance pattern analysis and equipment health scoring
+- Add facility operational issue detection and recommendations
+
+**Critical Bug Fixes**
+- facilities/admin.py: Fix equipment_count() crash when migration 0005 not applied
+  * Now catches (AttributeError, ProgrammingError) instead of broad Exception
+  * Returns '—' or 'Equipment table not yet migrated' gracefully
+- analytics/services.py: Fix get_facility_demand() crash when equipment table missing
+- analytics/services.py: Verified database routing fallback behavior is intentional and safe
+
+**Frontend & Configuration**
+- Enhance admin dashboard with analytics visualization
+- Add CSS improvements and template enhancements
+- Update .gitignore for enhanced security (excludes test configs)
+- Expand test configuration for better isolated testing
+
+**Testing & Documentation**
+- Add comprehensive analytics view tests
+- Update contribution guidelines
+- Expand .env.example with latest configuration options
+
+**Migration Status**
+- migration 0005_equipment_tracking.py ready but NOT applied to Aiven
+- Deployment requires explicit: python manage.py migrate facilities --database=default
+
+## NEXT STEP: AWAITING USER APPROVAL
+
+Ready to execute:
+  git add <19 modified files>
+  git rm <3 deleted files>
+  git commit -m "<commit message>"
+  git push -u origin develop
+
+Awaiting explicit approval to proceed with staging and commit.

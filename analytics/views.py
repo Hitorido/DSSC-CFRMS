@@ -179,7 +179,11 @@ def reservation_kpis(request):
     """
     try:
         kpis = services.get_reservation_kpis()
-        return JsonResponse(kpis, status=200)
+        response_data = {
+            **services._get_data_source_indicator(),
+            **kpis
+        }
+        return JsonResponse(response_data, status=200)
     except RuntimeError as e:
         # Analytics database unavailable (safe fail-fast)
         return database_unavailable_response()
@@ -213,7 +217,11 @@ def status_distribution(request):
     """
     try:
         distribution = services.get_reservation_status_distribution()
-        return JsonResponse(distribution, status=200)
+        response_data = {
+            **services._get_data_source_indicator(),
+            'distribution': distribution
+        }
+        return JsonResponse(response_data, status=200)
     except RuntimeError as e:
         return database_unavailable_response()
 
@@ -277,7 +285,11 @@ def monthly_trends(request):
     
     try:
         trends = services.get_monthly_trends(start_date=start_date, end_date=end_date)
-        return JsonResponse(trends, safe=False, status=200)
+        response_data = {
+            **services._get_data_source_indicator(),
+            'trends': trends
+        }
+        return JsonResponse(response_data, safe=False, status=200)
     except RuntimeError as e:
         return database_unavailable_response()
 
@@ -315,7 +327,11 @@ def facility_demand(request):
     """
     try:
         demand = services.get_facility_demand()
-        return JsonResponse(demand, safe=False, status=200)
+        response_data = {
+            **services._get_data_source_indicator(),
+            'facilities': demand
+        }
+        return JsonResponse(response_data, safe=False, status=200)
     except RuntimeError as e:
         return database_unavailable_response()
 
@@ -370,7 +386,11 @@ def peak_booking_periods(request):
         # Convert integer keys to strings for JSON serialization
         peaks['by_hour'] = {str(k): v for k, v in peaks['by_hour'].items()}
         peaks['by_day_of_week'] = {str(k): v for k, v in peaks['by_day_of_week'].items()}
-        return JsonResponse(peaks, status=200)
+        response_data = {
+            **services._get_data_source_indicator(),
+            **peaks
+        }
+        return JsonResponse(response_data, status=200)
     except RuntimeError as e:
         return database_unavailable_response()
 
@@ -392,17 +412,20 @@ def facility_booking_intensity(request):
     It represents scheduled bookings relative to capacity, not simultaneous occupancy.
     
     Response (200 OK):
-    [
-        {
-            "facility_id": 1,
-            "facility_name": "Lab A",
-            "facility_type": "Computer Lab",
-            "capacity": 50,
-            "approved_reservations": 245,
-            "booking_intensity": 4.9000
-        },
-        ...
-    ]
+    {
+        "_data_source": "synthetic_test_data: This dashboard displays analysis of synthetic reservation...",
+        "data": [
+            {
+                "facility_id": 1,
+                "facility_name": "Lab A",
+                "facility_type": "Computer Lab",
+                "capacity": 50,
+                "approved_reservations": 245,
+                "booking_intensity": 4.9000
+            },
+            ...
+        ]
+    }
     
     Interpretation:
     - 0.0-0.5: Low intensity (plenty of available capacity)
@@ -416,7 +439,11 @@ def facility_booking_intensity(request):
     """
     try:
         intensity = services.get_facility_booking_intensity()
-        return JsonResponse(intensity, safe=False, status=200)
+        response_data = {
+            **services._get_data_source_indicator(),
+            'data': intensity
+        }
+        return JsonResponse(response_data, safe=False, status=200)
     except RuntimeError as e:
         return database_unavailable_response()
 
@@ -532,7 +559,11 @@ def demand_forecast(request):
     # Generate forecast
     try:
         forecast_result = forecasting.forecast_demand(ref_date, forecast_weeks=4)
-        return JsonResponse(forecast_result, status=200)
+        response_data = {
+            **services._get_data_source_indicator(),
+            'forecast': forecast_result
+        }
+        return JsonResponse(response_data, status=200)
     except RuntimeError as e:
         # Analytics database unavailable
         return database_unavailable_response()
@@ -582,7 +613,11 @@ def peak_hours(request):
     """
     try:
         result = services.PredictiveAnalytics.compute_peak_hours()
-        return JsonResponse(result, status=200)
+        response_data = {
+            **services._get_data_source_indicator(),
+            **result
+        }
+        return JsonResponse(response_data, status=200)
     except RuntimeError as e:
         return database_unavailable_response()
 
@@ -655,7 +690,11 @@ def occupancy_by_facility(request):
             start_date=start_date,
             end_date=end_date
         )
-        return JsonResponse(result, status=200)
+        response_data = {
+            **services._get_data_source_indicator(),
+            **result
+        }
+        return JsonResponse(response_data, status=200)
     except RuntimeError as e:
         return database_unavailable_response()
 
@@ -675,6 +714,7 @@ def recommendations(request):
     
     Response (200 OK):
     {
+        "_data_source": "synthetic_test_data: This dashboard displays analysis of synthetic reservation...",
         "recommendations": [
             {
                 "priority": "high",
@@ -699,8 +739,294 @@ def recommendations(request):
     """
     try:
         result = services.PrescriptiveAnalytics.generate_recommendations()
-        return JsonResponse(result, status=200)
+        response_data = {
+            **services._get_data_source_indicator(),
+            **result
+        }
+        return JsonResponse(response_data, status=200)
     except RuntimeError as e:
+        return database_unavailable_response()
+
+
+# ============================================================================
+# ENDPOINT: Facility Health Overview
+# ============================================================================
+
+@require_http_methods(['GET'])
+@require_auth_json
+@admin_only
+def facility_health_overview(request):
+    """
+    GET /api/analytics/facility-health-overview/
+    
+    Lists all facilities with health status summary.
+    
+    Response (200 OK):
+    {
+        "facilities": [
+            {
+                "facility_id": 1,
+                "facility_name": "ComLab 1",
+                "health_status": "excellent",
+                "demand_level": "high",
+                "maintenance_burden": "medium",
+                "has_ac": true,
+                "is_concerning": false
+            },
+            {
+                "facility_id": 2,
+                "facility_name": "Gym",
+                "health_status": "fair",
+                "demand_level": "medium",
+                "maintenance_burden": "high",
+                "has_ac": false,
+                "is_concerning": true
+            },
+            ...
+        ]
+    }
+    
+    Health Status Values:
+    - excellent: Low maintenance, good equipment, manageable demand
+    - good: Adequate maintenance, standard equipment, normal demand
+    - fair: Moderate maintenance, some concerns, elevated demand
+    - poor: High maintenance, missing critical equipment, overwhelming demand
+    
+    Demand Level Values:
+    - high: Booking intensity >1.0
+    - medium: Booking intensity 0.5-1.0
+    - low: Booking intensity <0.5
+    
+    Maintenance Burden Values:
+    - high: Above 1 std dev above average maintenance
+    - medium: Near average maintenance
+    - low: Below average maintenance
+    
+    Results are sorted by health_status (poor → good).
+    
+    Error Responses:
+    - 503 Service Unavailable: Analytics database not configured
+    - 403 Forbidden: User does not have ADMIN role
+    - 401 Unauthorized: User is not authenticated
+    """
+    try:
+        # Get all facility health metrics
+        from facilities.models import Facility
+        
+        db = services.ConditionAnalytics._get_analytics_db()
+        all_facilities = Facility.objects.using(db).filter(is_synthetic=True)
+        
+        facilities_data = []
+        
+        for facility in all_facilities:
+            # Get health metrics for each facility
+            health_metrics = services.ConditionAnalytics.get_facility_health_metrics(facility.id)
+            
+            # Get equipment info
+            equipment_info = services.ConditionAnalytics.parse_equipment_list(facility.equipment_list)
+            
+            # Get maintenance burden to determine if concerning
+            burden = services.ConditionAnalytics.get_maintenance_burden(facility.id)
+            
+            # Get demand-maintenance correlation to check if concerning
+            correlation = services.ConditionAnalytics.correlate_maintenance_with_demand(facility.id)
+            
+            facilities_data.append({
+                'facility_id': facility.id,
+                'facility_name': facility.name,
+                'health_status': health_metrics['health_status'],
+                'demand_level': correlation['demand_level'],
+                'maintenance_burden': correlation['maintenance_burden'],
+                'has_ac': equipment_info['has_ac'],
+                'is_concerning': correlation['is_concerning']
+            })
+        
+        # Sort by health_status (poor → excellent)
+        status_order = {'poor': 0, 'fair': 1, 'good': 2, 'excellent': 3}
+        facilities_data.sort(key=lambda x: status_order.get(x['health_status'], 4))
+        
+        response_data = {
+            **services._get_data_source_indicator(),
+            'facilities': facilities_data
+        }
+        return JsonResponse(response_data, status=200)
+    
+    except RuntimeError as e:
+        return database_unavailable_response()
+    except Exception as e:
+        return database_unavailable_response()
+
+
+# ============================================================================
+# ENDPOINT: Facility Health Detail
+# ============================================================================
+
+@require_http_methods(['GET'])
+@require_auth_json
+@admin_only
+def facility_health_detail(request, facility_id):
+    """
+    GET /api/analytics/facility-health/<facility_id>/
+    
+    Detailed health assessment for a single facility.
+    
+    URL Parameters:
+    - facility_id: Integer ID of the facility
+    
+    Response (200 OK):
+    Full output from ConditionAnalytics.get_facility_health_metrics() with keys:
+    - facility_id: int
+    - facility_name: str
+    - health_status: "excellent"|"good"|"fair"|"poor"
+    - metrics: dict with keys:
+      * equipment: AC status, equipment list, etc.
+      * maintenance: scheduled, completed, cancelled counts, etc.
+      * demand: booking intensity, demand level, occupancy, etc.
+      * combined_assessment: human-readable condition summary
+    - recommendations: list of 1-3 specific action items for this facility
+    
+    Example Response:
+    {
+        "facility_id": 1,
+        "facility_name": "ComLab 1",
+        "health_status": "good",
+        "metrics": {
+            "equipment": {
+                "has_ac": true,
+                "ac_count": 2,
+                "equipment_types": ["projector", "whiteboard", "ac unit 2"]
+            },
+            "maintenance": {
+                "scheduled_count": 1,
+                "completed_count": 3,
+                "cancelled_count": 0,
+                "has_pending_maintenance": true,
+                "avg_maintenance_duration_days": 0.25,
+                "maintenance_types": ["electrical", "plumbing"]
+            },
+            "demand": {
+                "booking_intensity": 0.85,
+                "demand_level": "high",
+                "approved_reservations": 25,
+                "capacity": 30,
+                "occupancy_percent": 83.3
+            },
+            "combined_assessment": "ComLab 1 has booking intensity of 85% with 25 approved reservations against capacity of 30. Equipped with 2 AC units for climate control. 1 maintenance events are scheduled. Completed: 3, Cancelled: 0. Overall condition is good with manageable maintenance and demand."
+        },
+        "recommendations": [
+            "Schedule the 1 pending maintenance event(s) during low-occupancy hours to minimize disruption to users.",
+            "High demand detected (85%). Consider staggered scheduling or capacity expansion to reduce booking conflicts."
+        ]
+    }
+    
+    Error Responses:
+    - 404 Not Found: Facility does not exist
+    - 503 Service Unavailable: Analytics database not configured
+    - 403 Forbidden: User does not have ADMIN role
+    - 401 Unauthorized: User is not authenticated
+    """
+    try:
+        from facilities.models import Facility
+        
+        db = services.ConditionAnalytics._get_analytics_db()
+        
+        # Check if facility exists
+        try:
+            facility = Facility.objects.using(db).get(id=facility_id)
+        except Facility.DoesNotExist:
+            return error_response(
+                'Not found',
+                f'Facility with ID {facility_id} does not exist.',
+                status=404,
+            )
+        
+        # Get detailed health metrics
+        health_metrics = services.ConditionAnalytics.get_facility_health_metrics(facility_id)
+        
+        response_data = {
+            **services._get_data_source_indicator(),
+            **health_metrics
+        }
+        return JsonResponse(response_data, status=200)
+    
+    except RuntimeError as e:
+        return database_unavailable_response()
+    except Exception as e:
+        return database_unavailable_response()
+
+
+# ============================================================================
+# ENDPOINT: Facility Health Issues
+# ============================================================================
+
+@require_http_methods(['GET'])
+@require_auth_json
+@admin_only
+def facility_health_issues(request):
+    """
+    GET /api/analytics/facility-health-issues/
+    
+    Lists all facilities with identified concerns.
+    
+    Response (200 OK):
+    {
+        "issues": [
+            {
+                "facility_id": 1,
+                "facility_name": "ComLab 1",
+                "issue_type": "high_demand_pending_maintenance",
+                "severity": "high",
+                "description": "ComLab 1 is under high demand (booking intensity 85%) with 1 pending maintenance events. Schedule maintenance during low-demand periods to minimize disruption."
+            },
+            {
+                "facility_id": 2,
+                "facility_name": "Gym",
+                "issue_type": "ac_unavailable_high_demand",
+                "severity": "high",
+                "description": "Gym has no air conditioning but shows high demand (booking intensity 60%). During hot seasons, users may seek alternative facilities. Consider adding cooling capacity or implementing temperature controls."
+            },
+            ...
+        ]
+    }
+    
+    Issue Types:
+    - high_demand_pending_maintenance: Facility busy + maintenance scheduled (high severity)
+    - high_maintenance_burden: Excessive maintenance events (medium severity)
+    - ac_unavailable_high_demand: No AC but high demand (high or medium severity based on demand)
+    - frequent_maintenance: Pattern of repeated maintenance (medium severity)
+    
+    Results are sorted by severity (high first) then by facility_id.
+    
+    Error Responses:
+    - 503 Service Unavailable: Analytics database not configured
+    - 403 Forbidden: User does not have ADMIN role
+    - 401 Unauthorized: User is not authenticated
+    """
+    try:
+        # Get all identified issues
+        issues = services.ConditionAnalytics.identify_facility_health_issues()
+        
+        # Format for response (remove supporting_data for simpler API)
+        issues_simplified = [
+            {
+                'facility_id': issue['facility_id'],
+                'facility_name': issue['facility_name'],
+                'issue_type': issue['issue_type'],
+                'severity': issue['severity'],
+                'description': issue['description']
+            }
+            for issue in issues
+        ]
+        
+        response_data = {
+            **services._get_data_source_indicator(),
+            'issues': issues_simplified
+        }
+        return JsonResponse(response_data, status=200)
+    
+    except RuntimeError as e:
+        return database_unavailable_response()
+    except Exception as e:
         return database_unavailable_response()
 
 
@@ -792,7 +1118,7 @@ def system_calendar(request):
         from reservations.models import Reservation
         from facilities.models import FacilityMaintenance
         
-        db = 'analytics'
+        db = 'default'
         
         # Calculate date range for the month
         start_date = date_cls(year, month, 1)
@@ -822,12 +1148,12 @@ def system_calendar(request):
             .using(db)
             .filter(
                 is_synthetic=True,
-                scheduled_start__date__gte=start_date,
-                scheduled_start__date__lte=end_date,
+                maintenance_date__gte=start_date,
+                maintenance_date__lte=end_date,
                 status__in=['SCHEDULED', 'COMPLETED', 'CANCELLED']
             )
             .select_related('facility')
-            .order_by('scheduled_start')
+            .order_by('maintenance_date')
         )
         
         # Group by date
@@ -843,7 +1169,7 @@ def system_calendar(request):
             # Get maintenance for this date
             daily_maintenance = [
                 m for m in maintenance_qs 
-                if m.scheduled_start.date() == current_date
+                if m.maintenance_date == current_date
             ]
             
             # Build day record
@@ -865,7 +1191,7 @@ def system_calendar(request):
                     {
                         'facility_name': m.facility.name,
                         'title': m.title,
-                        'time': f'{m.scheduled_start.strftime("%H:%M")}-{m.scheduled_end.strftime("%H:%M")}' if m.scheduled_end else m.scheduled_start.strftime("%H:%M"),
+                        'time': f'{m.start_time.strftime("%H:%M")}-{m.end_time.strftime("%H:%M")}',
                         'status': m.status,
                     }
                     for m in daily_maintenance
@@ -883,8 +1209,10 @@ def system_calendar(request):
     except RuntimeError as e:
         return database_unavailable_response()
     except Exception as e:
+        import traceback
+        tb = traceback.format_exc()
         return error_response(
             'Internal server error',
-            f'Error generating calendar: {str(e)}',
+            f'Error generating calendar: {str(e)[:100]}',
             status=500,
         )

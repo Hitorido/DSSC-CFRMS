@@ -717,8 +717,6 @@ def settings_view(request):
 @admin_required
 def admin_dashboard_view(request):
     """CFRMS administration for app Admins without requiring Django is_staff."""
-    from analytics import services
-    
     search = request.GET.get('search', '').strip()
     role_filter = request.GET.get('role', '').strip()
 
@@ -757,144 +755,81 @@ def admin_dashboard_view(request):
 
     pagination = paginate_queryset(accounts, request.GET.get('page'))
 
+    import json
+    from analytics.dashboard import build_admin_analytics
+
     total_facilities = Facility.objects.count()
     facility_data_scope = 'operational'
-    if not total_facilities and 'analytics' in connections.databases:
-        total_facilities = Facility.objects.using('analytics').filter(is_synthetic=True).count()
-        facility_data_scope = 'analytics_sample'
 
-    # Get system-wide analytics
-    analytics_data_scope = 'operational'
+    analytics_data_scope = 'mixed'
     analytics_overview = None
     demand_forecast_data = None
+    descriptive_analytics = None
+    predictive_analytics = None
     system_calendar_weeks = None
-    recommendations = None
+    recommendations = []
     is_using_synthetic_data = False
+    analytics_data_source = ''
+    status_chart_json = '[]'
+    monthly_chart_json = '[]'
+    facility_chart_json = '[]'
+    forecast_chart_json = '{}'
     data_last_updated = timezone.now()
-    
+    calendar_month_start = timezone.localdate().replace(day=1)
+
     try:
-        # Try to get analytics from operational data first
-        operational_count = Reservation.objects.filter(status__in=[Reservation.Status.APPROVED, Reservation.Status.COMPLETED]).count()
-        
-        # Always use synthetic data since analytics DB fallback to default works
-        if True:  # Force synthetic
-            # Fall back to synthetic data for demonstration
-            analytics_data_scope = 'synthetic'
-            is_using_synthetic_data = True
-            try:
-                kpis = services.get_reservation_kpis()
-                facility_demand = services.get_facility_demand()
-                peak_periods = services.get_peak_booking_periods()
-                
-                # Calculate analytics overview
-                total_reservations = kpis['total_reservations']
-                all_facilities = Facility.objects.using('analytics').filter(is_synthetic=True)
-                
-                if all_facilities.exists():
-                    # Calculate average occupancy across all facilities
-                    facility_booking_intensity = services.get_facility_booking_intensity()
-                    if facility_booking_intensity:
-                        avg_occupancy = sum(f['booking_intensity'] for f in facility_booking_intensity) / len(facility_booking_intensity)
-                    else:
-                        avg_occupancy = 0
-                    
-                    # Find peak facility
-                    peak_facility = facility_demand[0] if facility_demand else None
-                    
-                    # Get peak time slot
-                    peak_hours = peak_periods.get('by_hour', {})
-                    top_hour = max(peak_hours.items(), key=lambda x: x[1])[0] if peak_hours else 0
-                    peak_slot = f"{int(top_hour)}:00"
-                else:
-                    avg_occupancy = 0
-                    peak_facility = None
-                    peak_slot = "N/A"
-                
-                analytics_overview = {
-                    'total_reservations': total_reservations,
-                    'avg_occupancy_percent': round(avg_occupancy * 100, 1),
-                    'peak_facility': peak_facility['facility_name'] if peak_facility else 'N/A',
-                    'top_booked_time': peak_slot,
-                }
-                
-                # Get demand forecast
-                from analytics.services import PredictiveAnalytics
-                forecast_result = PredictiveAnalytics.compute_demand_forecast()
-                demand_forecast_data = forecast_result
-                
-            except Exception as e:
-                # If analytics fails, continue without analytics
-                pass
-        else:
-            # Use operational data
-            try:
-                # Calculate from operational data
-                total_reservations = Reservation.objects.filter(status__in=[Reservation.Status.APPROVED, Reservation.Status.COMPLETED]).count()
-                
-                # Get operating facilities
-                operating_facilities = Facility.objects.filter(status=Facility.Status.AVAILABLE)
-                if operating_facilities.exists():
-                    # Calculate average occupancy
-                    total_occupancy = 0
-                    for facility in operating_facilities:
-                        facility_reservations = Reservation.objects.filter(
-                            facility=facility,
-                            status__in=[Reservation.Status.APPROVED, Reservation.Status.COMPLETED]
-                        ).count()
-                        if facility.capacity > 0:
-                            occupancy = facility_reservations / (facility.capacity * 30)  # normalized by capacity
-                            total_occupancy += min(occupancy, 1.0)
-                    avg_occupancy = (total_occupancy / operating_facilities.count()) if operating_facilities.count() > 0 else 0
-                    
-                    # Find peak facility
-                    facility_demand_op = (
-                        Reservation.objects
-                        .filter(status__in=[Reservation.Status.APPROVED, Reservation.Status.COMPLETED])
-                        .values('facility__name')
-                        .annotate(count=Count('id'))
-                        .order_by('-count')
-                        .first()
-                    )
-                    peak_facility_name = facility_demand_op['facility__name'] if facility_demand_op else 'N/A'
-                    
-                    # Get peak hour
-                    from django.db.models import F
-                    peak_hour_data = (
-                        Reservation.objects
-                        .filter(status__in=[Reservation.Status.APPROVED, Reservation.Status.COMPLETED])
-                        .values_list('start_time')
-                    )
-                    if peak_hour_data.exists():
-                        from collections import Counter
-                        hours = [t[0].hour for t in peak_hour_data if t[0]]
-                        peak_hour = Counter(hours).most_common(1)[0][0] if hours else 0
-                        peak_slot = f"{int(peak_hour)}:00"
-                    else:
-                        peak_slot = "N/A"
-                else:
-                    avg_occupancy = 0
-                    peak_facility_name = 'N/A'
-                    peak_slot = 'N/A'
-                
-                analytics_overview = {
-                    'total_reservations': total_reservations,
-                    'avg_occupancy_percent': round(avg_occupancy * 100, 1),
-                    'peak_facility': peak_facility_name,
-                    'top_booked_time': peak_slot,
-                }
-                
-                # Get operational forecast if available
-                try:
-                    from analytics.services import PredictiveAnalytics
-                    forecast_result = PredictiveAnalytics.compute_demand_forecast()
-                    demand_forecast_data = forecast_result
-                except:
-                    demand_forecast_data = None
-                    
-            except Exception:
-                analytics_overview = None
-        
-        # Build system reservations calendar
+        bundle = build_admin_analytics()
+        descriptive_analytics = bundle['descriptive']
+        predictive_analytics = bundle['predictive']
+        analytics_data_source = bundle['data_source']
+        is_using_synthetic_data = bundle['synthetic_count'] > 0
+        analytics_data_scope = 'mixed' if bundle['is_mixed'] else (
+            'synthetic' if bundle['synthetic_count'] else 'operational'
+        )
+        analytics_overview = {
+            'total_reservations': descriptive_analytics['total_reservations'],
+            'synthetic_count': descriptive_analytics['synthetic_count'],
+            'operational_count': descriptive_analytics['operational_count'],
+            'pending_count': descriptive_analytics['pending_count'],
+            'approved_count': descriptive_analytics['approved_count'],
+            'completed_count': descriptive_analytics['completed_count'],
+            'rejected_count': descriptive_analytics['rejected_count'],
+            'cancelled_count': descriptive_analytics['cancelled_count'],
+            'approval_rate_percent': descriptive_analytics['approval_rate_percent'],
+            'rejection_rate_percent': descriptive_analytics['rejection_rate_percent'],
+            'scheduled_hour_utilization_percent': descriptive_analytics['avg_scheduled_hour_utilization_percent'],
+            'peak_facility': descriptive_analytics['peak_facility'],
+            'peak_weekday': descriptive_analytics['peak_weekday'],
+            'top_booked_time': descriptive_analytics['peak_hour_label'],
+        }
+        demand_forecast_data = {
+            'historical_data': predictive_analytics['historical_data'],
+            'forecast_data': predictive_analytics['forecast_data'],
+            'method': predictive_analytics['method'],
+            'selected_model': predictive_analytics['selected_model'],
+            'trend_slope': predictive_analytics['trend_slope'],
+            'reliability': predictive_analytics['reliability'],
+            'reliability_reason': predictive_analytics['reliability_reason'],
+            'mae': predictive_analytics['mae'],
+            'wape': predictive_analytics['wape'],
+            'baseline_mae': predictive_analytics['baseline_mae'],
+            'r_squared_in_sample': predictive_analytics['r_squared_in_sample'],
+            'holdout_weeks': predictive_analytics['holdout_weeks'],
+            'forecast_30_day': predictive_analytics['forecast_30_day'],
+            'forecast_90_day': predictive_analytics['forecast_90_day'],
+            'direction': predictive_analytics['direction'],
+            'confidence': None,
+        }
+        recommendations = bundle['prescriptive']['recommendations']
+        status_chart_json = json.dumps(descriptive_analytics['status_distribution'])
+        monthly_chart_json = json.dumps(descriptive_analytics['monthly_volume'])
+        facility_chart_json = json.dumps(list(descriptive_analytics['facility_volume']))
+        forecast_chart_json = json.dumps({
+            'historical_data': predictive_analytics['historical_data'],
+            'forecast_data': predictive_analytics['forecast_data'],
+        })
+        data_last_updated = bundle['generated_at']
+
         today = timezone.localdate()
         calendar_month_value = request.GET.get('calendar_month', '')
         try:
@@ -911,18 +846,10 @@ def admin_dashboard_view(request):
             calendar.monthrange(calendar_year, calendar_month)[1],
         )
 
-        # Query all reservations for the month
-        if is_using_synthetic_data:
-            all_reservations = Reservation.objects.using('analytics').filter(
-                is_synthetic=True,
-                reservation_date__range=(calendar_month_start, calendar_month_end),
-            ).select_related('facility').order_by('reservation_date', 'start_time')
-        else:
-            all_reservations = Reservation.objects.filter(
-                reservation_date__range=(calendar_month_start, calendar_month_end),
-            ).select_related('facility').order_by('reservation_date', 'start_time')
+        all_reservations = Reservation.objects.filter(
+            reservation_date__range=(calendar_month_start, calendar_month_end),
+        ).select_related('facility').order_by('reservation_date', 'start_time')
 
-        # Build calendar grid
         calendar_events_by_date = {}
         for reservation in all_reservations:
             calendar_events_by_date.setdefault(reservation.reservation_date, []).append({
@@ -931,20 +858,13 @@ def admin_dashboard_view(request):
                 'end_time': reservation.end_time,
                 'status': reservation.status,
                 'kind': 'reservation',
+                'is_synthetic': reservation.is_synthetic,
             })
 
-        # Include maintenance records
-        if is_using_synthetic_data:
-            maintenance_records = FacilityMaintenance.objects.using('analytics').filter(
-                is_synthetic=True,
-                maintenance_date__range=(calendar_month_start, calendar_month_end),
-                status=FacilityMaintenance.Status.SCHEDULED,
-            ).select_related('facility').order_by('maintenance_date', 'start_time')
-        else:
-            maintenance_records = FacilityMaintenance.objects.filter(
-                maintenance_date__range=(calendar_month_start, calendar_month_end),
-                status=FacilityMaintenance.Status.SCHEDULED,
-            ).select_related('facility').order_by('maintenance_date', 'start_time')
+        maintenance_records = FacilityMaintenance.objects.filter(
+            maintenance_date__range=(calendar_month_start, calendar_month_end),
+            status=FacilityMaintenance.Status.SCHEDULED,
+        ).select_related('facility').order_by('maintenance_date', 'start_time')
 
         for maintenance in maintenance_records:
             calendar_events_by_date.setdefault(maintenance.maintenance_date, []).append({
@@ -954,6 +874,7 @@ def admin_dashboard_view(request):
                 'label': 'Maintenance',
                 'status_class': 'maintenance',
                 'kind': 'maintenance',
+                'is_synthetic': maintenance.is_synthetic,
             })
 
         system_calendar_weeks = []
@@ -972,61 +893,9 @@ def admin_dashboard_view(request):
                 }
                 for day in week
             ])
-
-        # Generate recommendations based on analytics
-        recommendations = []
-        if analytics_overview:
-            
-            # High occupancy recommendation
-            if analytics_overview['avg_occupancy_percent'] > 80:
-                recommendations.append({
-                    'priority': 'high',
-                    'title': 'Consider capacity expansion',
-                    'description': f"System average occupancy is {analytics_overview['avg_occupancy_percent']}%. Multiple facilities are heavily booked.",
-                    'action': 'Review facility expansion options or stagger scheduling',
-                    'impact': 'Reduce booking conflicts and improve user experience',
-                    'badge': 'High',
-                })
-            
-            # Peak facility recommendation
-            if analytics_overview['peak_facility'] != 'N/A':
-                recommendations.append({
-                    'priority': 'medium',
-                    'title': f"Peak demand: {analytics_overview['peak_facility']}",
-                    'description': f"'{analytics_overview['peak_facility']}' is the most requested facility. Monitor for bottlenecks.",
-                    'action': 'Review staffing or consider adding duplicate facilities',
-                    'impact': 'Distribute demand across more facilities',
-                    'badge': 'Medium',
-                })
-            
-            # Off-peak maintenance recommendation
-            if analytics_overview['top_booked_time'] != 'N/A':
-                off_peak_hours = [h for h in range(24) if h < 9 or h > 17]
-                if off_peak_hours:
-                    rec_hour = off_peak_hours[len(off_peak_hours) // 2]
-                    recommendations.append({
-                        'priority': 'medium',
-                        'title': 'Schedule maintenance during off-peak hours',
-                        'description': f"Peak bookings occur at {analytics_overview['top_booked_time']}. Schedule maintenance between 6-9am or after 6pm.",
-                        'action': 'Create maintenance schedules for low-occupancy windows',
-                        'impact': 'Minimize service disruption',
-                        'badge': 'Medium',
-                    })
-            
-            # Equipment maintenance alert (if using synthetic data)
-            if is_using_synthetic_data:
-                recommendations.append({
-                    'priority': 'medium',
-                    'title': 'Equipment maintenance checkup',
-                    'description': 'Review equipment status for heavily-used facilities (usage >85% of operating hours).',
-                    'action': 'Schedule preventive maintenance for computer labs and auditoriums',
-                    'impact': 'Prevent equipment failures and downtime',
-                    'badge': 'Medium',
-                })
-
-    except Exception as e:
-        # If anything fails, continue with empty analytics
-        pass
+    except Exception as exc:
+        analytics_overview = None
+        messages.error(request, f'Analytics could not be computed from Aiven: {exc}')
 
     context = {
         'accounts_page': pagination['page_obj'],
@@ -1041,11 +910,17 @@ def admin_dashboard_view(request):
         ).count(),
         'total_facilities': total_facilities,
         'facility_data_scope': facility_data_scope,
-        # Analytics data
         'analytics_data_scope': analytics_data_scope,
+        'analytics_data_source': analytics_data_source,
         'is_using_synthetic_data': is_using_synthetic_data,
         'analytics_overview': analytics_overview,
+        'descriptive_analytics': descriptive_analytics,
+        'predictive_analytics': predictive_analytics,
         'demand_forecast_data': demand_forecast_data,
+        'status_chart_json': status_chart_json,
+        'monthly_chart_json': monthly_chart_json,
+        'facility_chart_json': facility_chart_json,
+        'forecast_chart_json': forecast_chart_json,
         'system_calendar_weeks': system_calendar_weeks,
         'system_calendar_month': calendar_month_start.strftime('%B %Y') if system_calendar_weeks else None,
         'system_calendar_weekdays': ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],

@@ -113,7 +113,7 @@ class AdminDashboardAnalyticsTests(TestCase):
         if response.context['analytics_overview']:
             analytics = response.context['analytics_overview']
             self.assertIn('total_reservations', analytics)
-            self.assertIn('avg_occupancy_percent', analytics)
+            self.assertIn('scheduled_hour_utilization_percent', analytics)
             self.assertIn('peak_facility', analytics)
             self.assertIn('top_booked_time', analytics)
 
@@ -129,7 +129,8 @@ class AdminDashboardAnalyticsTests(TestCase):
             forecast = response.context['demand_forecast_data']
             self.assertIn('historical_data', forecast)
             self.assertIn('forecast_data', forecast)
-            self.assertIn('confidence', forecast)
+            self.assertIn('reliability', forecast)
+            self.assertIsNone(forecast.get('confidence'))
 
     def test_dashboard_includes_system_calendar(self):
         """Test that system calendar is included."""

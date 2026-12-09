@@ -18,172 +18,266 @@
   Manage CFRMS account roles and monitor campus activity. Access is based on your CFRMS Admin role.
 </p>
 
-{% if is_using_synthetic_data %}<div class="alert alert-info" role="status">
-  <i class="bi bi-info-circle me-2"></i>
-  <strong>Synthetic Data:</strong> Displaying synthetic data for demonstration purposes. This data helps showcase analytics features without relying on operational history.
-</div>{% endif %}
+{% if not analytics_overview %}
+<div class="alert alert-danger" role="alert">Analytics could not be computed. Account management below still works.</div>
+{% endif %}
 
-<!-- Analytics Overview Section -->
 {% if analytics_overview %}
-<section class="mb-4" aria-labelledby="analyticsHeading">
-  <h2 id="analyticsHeading" class="h5 text-muted mb-3">
-    <i class="bi bi-graph-up me-2"></i>Analytics Overview
-  </h2>
-  
-  <div class="row g-3 mb-4">
-    <div class="col-12 col-sm-6 col-xl-3">
+<div class="alert {% if analytics_data_scope == 'mixed' %}alert-warning{% else %}alert-info{% endif %}" role="status">
+  <i class="bi bi-database me-2"></i>
+  <strong>Live Aiven analytics.</strong>
+  {{ analytics_overview.synthetic_count }} synthetic reservations and
+  {{ analytics_overview.operational_count }} operational reservation.
+  Scheduled-hour utilization is booked hours divided by operating hours (Mon–Sat, 07:00–18:00). It is not headcount occupancy.
+</div>
+{% endif %}
+
+<!-- Descriptive Analytics -->
+{% if analytics_overview %}
+<section class="mb-4" aria-labelledby="analyticsHeading" data-analytics-source-container>
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <h2 id="analyticsHeading" class="h5 text-muted mb-0">
+      <i class="bi bi-graph-up me-2"></i>Descriptive analytics
+    </h2>
+    {% include "includes/data_source_indicator.html" with data_source=analytics_data_source class="badge-inline" %}
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-xl-3">
       <div class="cfrms-card p-3 h-100">
-        <div class="text-muted small">Total Reservations</div>
+        <div class="text-muted small">Total reservations</div>
         <div class="fs-3 fw-bold">{{ analytics_overview.total_reservations }}</div>
-        <small class="text-muted">System-wide</small>
+        <small class="text-muted">{{ analytics_overview.synthetic_count }} synthetic · {{ analytics_overview.operational_count }} operational</small>
       </div>
     </div>
-    <div class="col-12 col-sm-6 col-xl-3">
+    <div class="col-6 col-xl-3">
       <div class="cfrms-card p-3 h-100">
-        <div class="text-muted small">Avg Occupancy</div>
-        <div class="fs-3 fw-bold">{{ analytics_overview.avg_occupancy_percent }}%</div>
-        <small class="text-muted">All facilities</small>
+        <div class="text-muted small">Scheduled-hour utilization</div>
+        <div class="fs-3 fw-bold">{{ analytics_overview.scheduled_hour_utilization_percent }}%</div>
+        <small class="text-muted">Booked hours ÷ Mon–Sat 07:00–18:00. Not occupancy.</small>
       </div>
     </div>
-    <div class="col-12 col-sm-6 col-xl-3">
+    <div class="col-6 col-xl-3">
       <div class="cfrms-card p-3 h-100">
-        <div class="text-muted small">Peak Facility</div>
-        <div class="fs-3 fw-bold text-truncate">{{ analytics_overview.peak_facility }}</div>
-        <small class="text-muted">Highest bookings</small>
+        <div class="text-muted small">Peak facility / weekday / hour</div>
+        <div class="fs-5 fw-bold text-truncate">{{ analytics_overview.peak_facility }}</div>
+        <small class="text-muted">{{ analytics_overview.peak_weekday }} · {{ analytics_overview.top_booked_time }}</small>
       </div>
     </div>
-    <div class="col-12 col-sm-6 col-xl-3">
+    <div class="col-6 col-xl-3">
       <div class="cfrms-card p-3 h-100">
-        <div class="text-muted small">Top-Booked Time</div>
-        <div class="fs-3 fw-bold">{{ analytics_overview.top_booked_time }}</div>
-        <small class="text-muted">Peak hour</small>
+        <div class="text-muted small">Approval rate</div>
+        <div class="fs-3 fw-bold">{{ analytics_overview.approval_rate_percent }}%</div>
+        <small class="text-muted">Approved + completed among reviewed</small>
       </div>
+    </div>
+  </div>
+  <div class="row g-3 mb-4">
+    <div class="col"><div class="cfrms-card p-3 text-center"><div class="text-muted small">Pending</div><div class="fs-4 fw-bold">{{ analytics_overview.pending_count }}</div></div></div>
+    <div class="col"><div class="cfrms-card p-3 text-center"><div class="text-muted small">Approved</div><div class="fs-4 fw-bold">{{ analytics_overview.approved_count }}</div></div></div>
+    <div class="col"><div class="cfrms-card p-3 text-center"><div class="text-muted small">Completed</div><div class="fs-4 fw-bold">{{ analytics_overview.completed_count }}</div></div></div>
+    <div class="col"><div class="cfrms-card p-3 text-center"><div class="text-muted small">Rejected</div><div class="fs-4 fw-bold">{{ analytics_overview.rejected_count }}</div></div></div>
+    <div class="col"><div class="cfrms-card p-3 text-center"><div class="text-muted small">Cancelled</div><div class="fs-4 fw-bold">{{ analytics_overview.cancelled_count }}</div></div></div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-lg-4">
+      <div class="cfrms-card p-3 h-100">
+        <h3 class="h6">Status distribution</h3>
+        <canvas id="statusDistributionChart" height="180"></canvas>
+      </div>
+    </div>
+    <div class="col-lg-8">
+      <div class="cfrms-card p-3 h-100">
+        <h3 class="h6">Monthly reservation volume (last 12 months)</h3>
+        <canvas id="monthlyVolumeChart" height="90"></canvas>
+      </div>
+    </div>
+  </div>
+  {% if descriptive_analytics.peak_weekdays or descriptive_analytics.maintenance %}
+  <div class="row g-3 mb-2">
+    <div class="col-md-6">
+      <div class="cfrms-card p-3 h-100">
+        <h3 class="h6">Peak booking weekdays</h3>
+        <ul class="list-unstyled small mb-0">
+          {% for row in descriptive_analytics.peak_weekdays %}
+          <li class="d-flex justify-content-between"><span>{{ row.day }}</span><span>{{ row.count }} requests</span></li>
+          {% empty %}
+          <li class="text-muted">No weekday pattern available.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="cfrms-card p-3 h-100">
+        <h3 class="h6">Maintenance records on file</h3>
+        <p class="mb-1 small">Scheduled {{ descriptive_analytics.maintenance.scheduled }} · Completed {{ descriptive_analytics.maintenance.completed }} · Cancelled {{ descriptive_analytics.maintenance.cancelled }}</p>
+        {% if descriptive_analytics.maintenance.facilities_under_maintenance %}
+        <p class="small mb-0">Status MAINTENANCE: {{ descriptive_analytics.maintenance.facilities_under_maintenance|join:", " }}</p>
+        {% else %}
+        <p class="small text-muted mb-0">No facility currently has status Under Maintenance. Equipment condition is shown only when recorded.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+<!-- Predictive Analytics -->
+{% if demand_forecast_data %}
+<section class="mb-4" aria-labelledby="demandForecastHeading" data-analytics-source-container>
+  <div class="cfrms-card">
+    <div class="card-header-bar d-flex align-items-center justify-content-between gap-2 flex-wrap">
+      <span id="demandForecastHeading">
+        <i class="bi bi-graph-up-arrow me-2"></i>Predictive analytics · confirmed demand
+      </span>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="badge {% if demand_forecast_data.reliability == 'High' %}bg-success{% elif demand_forecast_data.reliability == 'Moderate' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+          Reliability: {{ demand_forecast_data.reliability|default:"Low" }}
+        </span>
+        {% include "includes/data_source_indicator.html" with data_source=analytics_data_source class="badge-inline" %}
+      </div>
+    </div>
+    <div class="p-4">
+      <div class="row g-3 mb-3">
+        <div class="col-6 col-lg-3"><div class="text-muted small">30-day forecast</div><div class="fs-4 fw-bold">{% if demand_forecast_data.forecast_30_day != None %}{{ demand_forecast_data.forecast_30_day }}{% else %}n/a{% endif %}</div><small class="text-muted">Confirmed reservations</small></div>
+        <div class="col-6 col-lg-3"><div class="text-muted small">90-day forecast</div><div class="fs-4 fw-bold">{% if demand_forecast_data.forecast_90_day != None %}{{ demand_forecast_data.forecast_90_day }}{% else %}n/a{% endif %}</div><small class="text-muted">Confirmed reservations</small></div>
+        <div class="col-6 col-lg-3"><div class="text-muted small">Direction</div><div class="fs-5 fw-bold">{{ demand_forecast_data.direction|default:"Unknown" }}</div><small class="text-muted">Selected: {{ demand_forecast_data.selected_model|default:"none" }}</small></div>
+        <div class="col-6 col-lg-3"><div class="text-muted small">Holdout error</div><div class="small">MAE {{ demand_forecast_data.mae|default:"n/a" }} · baseline {{ demand_forecast_data.baseline_mae|default:"n/a" }}</div><small class="text-muted">WAPE {% if demand_forecast_data.wape != None %}{% widthratio demand_forecast_data.wape 1 100 %}%{% else %}n/a{% endif %} · in-sample R² {{ demand_forecast_data.r_squared_in_sample|default:"n/a" }} (fit, not confidence)</small></div>
+      </div>
+      <p class="small mb-3">{{ demand_forecast_data.reliability_reason }} {{ demand_forecast_data.method }} Band is ±1.96 × holdout residual SD when residuals exist. Synthetic patterns are not actual DSSC history.</p>
+      <canvas id="demandForecastChart" height="80"></canvas>
     </div>
   </div>
 </section>
 {% endif %}
 
-<!-- Demand Forecast Chart Section -->
-{% if demand_forecast_data %}
-<section class="mb-4" aria-labelledby="demandForecastHeading">
+{% if descriptive_analytics %}
+<section class="mb-4" aria-labelledby="utilizationHeading">
   <div class="cfrms-card">
-    <div class="card-header-bar d-flex align-items-center justify-content-between gap-2">
-      <span id="demandForecastHeading">
-        <i class="bi bi-graph-up-arrow me-2"></i>Demand Forecast (3 Months)
-      </span>
-      <span class="badge bg-light text-dark fw-normal">Confidence: {{ demand_forecast_data.confidence|floatformat:0 }}%</span>
+    <div class="card-header-bar">
+      <span id="utilizationHeading"><i class="bi bi-building me-2"></i>Scheduled-hour utilization by facility</span>
     </div>
-    
-    <div class="p-4">
-      <canvas id="demandForecastChart" height="80"></canvas>
+    <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead>
+          <tr>
+            <th>Facility</th>
+            <th>Booked hours</th>
+            <th>Operating hours</th>
+            <th>Scheduled-hour utilization</th>
+            <th>Confirmed reservations</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in descriptive_analytics.facility_utilization %}
+          <tr>
+            <td>{{ row.facility_name }}</td>
+            <td>{{ row.confirmed_hours }}</td>
+            <td>{{ row.available_hours }}</td>
+            <td>{{ row.scheduled_hour_utilization_percent }}%</td>
+            <td>{{ row.confirmed_reservation_count }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
+    <p class="small text-muted p-3 mb-0">Confirmed reservations are a volume count, not occupancy. Utilization uses booked duration against campus operating hours.</p>
   </div>
 </section>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-  const ctx = document.getElementById('demandForecastChart');
-  if (!ctx) return;
-  
-  // Prepare data from Django context
-  const historicalData = {{ demand_forecast_data.historical_data|safe }};
-  const forecastData = {{ demand_forecast_data.forecast_data|safe }};
-  
-  // Build label and data arrays
-  const labels = [];
-  const dataPoints = [];
-  const borderColors = [];
-  const borderDashPatterns = [];
-  
-  // Add historical data points
-  historicalData.forEach(item => {
-    labels.push(item.month);
-    dataPoints.push(item.count);
-    borderColors.push('#0066cc');
-    borderDashPatterns.push([]);  // Solid line
-  });
-  
-  // Add forecast data points
-  forecastData.forEach(item => {
-    labels.push(item.month);
-    dataPoints.push(item.forecast);
-    borderColors.push('#28a745');
-    borderDashPatterns.push([5, 5]);  // Dashed line
-  });
-  
-  // Create chart
-  new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels: labels,
-      datasets: [
-        {
-          label: 'Historical Demand',
-          data: historicalData.map(item => item.count),
-          borderColor: '#0066cc',
-          backgroundColor: 'rgba(0, 102, 204, 0.05)',
-          borderWidth: 2,
-          fill: true,
-          tension: 0.3,
-          pointRadius: 5,
-          pointBackgroundColor: '#0066cc',
-        },
-        {
-          label: 'Forecast',
-          data: Array(historicalData.length).fill(null).concat(forecastData.map(item => item.forecast)),
-          borderColor: '#28a745',
-          backgroundColor: 'rgba(40, 167, 69, 0.05)',
-          borderWidth: 2,
-          borderDash: [5, 5],
-          fill: true,
-          tension: 0.3,
-          pointRadius: 5,
-          pointBackgroundColor: '#28a745',
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: true,
-      plugins: {
-        legend: {
-          position: 'top',
-        },
-        tooltip: {
-          backgroundColor: 'rgba(0, 0, 0, 0.8)',
-          padding: 12,
-          titleFont: { size: 12 },
-          bodyFont: { size: 11 },
-          callbacks: {
-            label: function(context) {
-              let label = context.dataset.label || '';
-              if (label) label += ': ';
-              if (context.parsed.y !== null) {
-                label += Math.round(context.parsed.y) + ' reservations';
-              }
-              return label;
-            }
-          }
-        }
+  const statusData = {{ status_chart_json|safe }};
+  const monthlyData = {{ monthly_chart_json|safe }};
+  const forecastPayload = {{ forecast_chart_json|safe }};
+
+  const statusCtx = document.getElementById('statusDistributionChart');
+  if (statusCtx && statusData.length) {
+    new Chart(statusCtx, {
+      type: 'doughnut',
+      data: {
+        labels: statusData.map(item => item.status),
+        datasets: [{
+          data: statusData.map(item => item.count),
+          backgroundColor: ['#198754', '#0d6efd', '#6c757d', '#dc3545', '#ffc107', '#6f42c1']
+        }]
       },
-      scales: {
-        y: {
-          beginAtZero: true,
-          title: {
-            display: true,
-            text: 'Reservation Count'
+      options: { plugins: { legend: { position: 'bottom' } } }
+    });
+  }
+
+  const monthlyCtx = document.getElementById('monthlyVolumeChart');
+  if (monthlyCtx && monthlyData.length) {
+    new Chart(monthlyCtx, {
+      type: 'bar',
+      data: {
+        labels: monthlyData.map(item => item.month),
+        datasets: [
+          { label: 'All reservations', data: monthlyData.map(item => item.reservation_count), backgroundColor: '#0d6efd' },
+          { label: 'Confirmed (approved + completed)', data: monthlyData.map(item => item.confirmed_count), backgroundColor: '#198754' }
+        ]
+      },
+      options: {
+        scales: { y: { beginAtZero: true, title: { display: true, text: 'Reservation count' } } }
+      }
+    });
+  }
+
+  const forecastCtx = document.getElementById('demandForecastChart');
+  if (forecastCtx && forecastPayload.historical_data) {
+    const historicalData = forecastPayload.historical_data;
+    const forecastData = forecastPayload.forecast_data || [];
+    const pad = Array(historicalData.length).fill(null);
+    new Chart(forecastCtx, {
+      type: 'line',
+      data: {
+        labels: historicalData.map(item => item.month).concat(forecastData.map(item => item.month)),
+        datasets: [
+          {
+            label: 'Confirmed historical',
+            data: historicalData.map(item => item.count),
+            borderColor: '#0066cc',
+            backgroundColor: 'rgba(0, 102, 204, 0.05)',
+            fill: true,
+            tension: 0.2
+          },
+          {
+            label: 'Forecast',
+            data: pad.concat(forecastData.map(item => item.forecast)),
+            borderColor: '#28a745',
+            borderDash: [5, 5],
+            fill: false,
+            tension: 0.2
+          },
+          {
+            label: 'Interval upper',
+            data: pad.concat(forecastData.map(item => item.upper)),
+            borderColor: 'rgba(40, 167, 69, 0.35)',
+            pointRadius: 0,
+            fill: false,
+            tension: 0.2
+          },
+          {
+            label: 'Interval lower',
+            data: pad.concat(forecastData.map(item => item.lower)),
+            borderColor: 'rgba(40, 167, 69, 0.35)',
+            pointRadius: 0,
+            fill: false,
+            tension: 0.2
           }
-        },
-        x: {
-          title: {
-            display: true,
-            text: 'Month'
-          }
+        ]
+      },
+      options: {
+        scales: {
+          y: { beginAtZero: true, title: { display: true, text: 'Confirmed reservations / month' } },
+          x: { title: { display: true, text: 'Month' } }
         }
       }
-    }
-  });
+    });
+  }
 });
 </script>
 {% endif %}
@@ -192,10 +286,13 @@ document.addEventListener('DOMContentLoaded', function() {
 {% if system_calendar_weeks %}
 <section class="mb-4" aria-labelledby="systemCalendarHeading">
   <details class="cfrms-card facility-calendar-card" open>
-    <summary class="card-header-bar d-flex align-items-center justify-content-between gap-2">
-      <span id="systemCalendarHeading">
-        <i class="bi bi-calendar3 me-2"></i>System Reservations Calendar
-      </span>
+    <summary class="card-header-bar d-flex align-items-center justify-content-between gap-2 flex-wrap">
+      <div class="d-flex align-items-center gap-2">
+        <span id="systemCalendarHeading">
+          <i class="bi bi-calendar3 me-2"></i>System Reservations Calendar
+        </span>
+        {% include "includes/data_source_indicator.html" with data_source=analytics_data_source class="badge-inline" %}
+      </div>
       <span class="badge bg-light text-dark fw-normal">{{ system_calendar_month }}</span>
     </summary>
     
@@ -234,14 +331,17 @@ document.addEventListener('DOMContentLoaded', function() {
 </section>
 {% endif %}
 
-<!-- Recommendations Section -->
+<!-- Prescriptive Analytics -->
 {% if recommendations %}
-<section class="mb-4" aria-labelledby="recommendationsHeading">
-  <h2 id="recommendationsHeading" class="h5 text-muted mb-3">
-    <i class="bi bi-lightbulb me-2"></i>Recommendations
-  </h2>
+<section class="mb-4" aria-labelledby="recommendationsHeading" data-analytics-source-container>
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+    <h2 id="recommendationsHeading" class="h5 text-muted mb-0">
+      <i class="bi bi-lightbulb me-2"></i>Prescriptive analytics
+    </h2>
+    {% include "includes/data_source_indicator.html" with data_source=analytics_data_source class="badge-inline" %}
+  </div>
   
-  <div class="row g-3">
+  <div class="row g-3 mt-2">
     {% for rec in recommendations %}
     <div class="col-12">
       <div class="cfrms-card p-3">
@@ -254,6 +354,7 @@ document.addEventListener('DOMContentLoaded', function() {
               </span>
             </div>
             <p class="text-muted small mb-2">{{ rec.description }}</p>
+            {% if rec.evidence %}<p class="small mb-2"><strong>Evidence:</strong> {{ rec.evidence }}</p>{% endif %}
             <div class="row g-2">
               <div class="col-md-6">
                 <small><strong>Action:</strong> {{ rec.action }}</small>
@@ -395,4 +496,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
   {% include "includes/list_pagination.html" with range_select_id="adminAccountsPageRange" %}
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/admin-analytics.js' %}"></script>
 {% endblock %}

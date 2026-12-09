@@ -9,7 +9,11 @@ venv/
 # Environment variables / secrets
 .env
 .env.analytics
+.env.test
+.env.local
 *.pem
+# Never commit test database credentials
+CFRMS_TEST_DB_PASSWORD*
 
 # Django
 db.sqlite3

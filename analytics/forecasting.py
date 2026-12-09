@@ -114,12 +114,17 @@ def _get_historical_weekly_demand(
     facility use. This choice reflects the facilities management perspective 
     of forecasting facility needs.
     
+    Important: We aggregate by RESERVATION_DATE (when the facility will be used),
+    NOT by created_at (when the request was submitted). This ensures we forecast
+    demand for facility usage, not request submission volume.
+    
     Alternative interpretation (not used): Total submitted request volume 
-    (APPROVED + REJECTED + CANCELLED + PENDING) would forecast "demand pressure" 
-    on the system, but is not used here.
+    (APPROVED + REJECTED + CANCELLED + PENDING) aggregated by created_at would 
+    forecast "demand pressure" on the system, but is not used here.
     
     Args:
-        reference_date: Cutoff date (forecasts use data before this)
+        reference_date: Cutoff date (forecasts use data before this). We only include
+                       reservations where reservation_date < reference_date.
         weeks_back: How many weeks of history to fetch
     
     Returns:
@@ -127,6 +132,7 @@ def _get_historical_weekly_demand(
         
     Notes:
         - Only uses synthetic, approved reservations (confirmed demand)
+        - Aggregates by reservation_date (when facility is used)
         - Week starts on Monday (ISO calendar convention)
         - All weeks are strictly before reference_date (no future data)
         - Missing weeks are forward-filled (last known value)
@@ -140,24 +146,26 @@ def _get_historical_weekly_demand(
     # Calculate start of historical window
     start_date = reference_date - timedelta(weeks=weeks_back)
     
-    # Fetch approved reservations within window (don't include reference_date or later)
+    # Fetch approved reservations within window
+    # IMPORTANT: Filter by reservation_date (when facility is used), not created_at
+    # Strictly before reference_date ensures no future data leaks into training
     reservations = (
         Reservation.objects
         .using(db)
         .filter(
             is_synthetic=True,
             status=Reservation.Status.APPROVED,
-            created_at__date__gte=start_date,
-            created_at__date__lt=reference_date,  # Strictly before reference_date
+            reservation_date__gte=start_date,
+            reservation_date__lt=reference_date,  # Strictly before reference_date
         )
-        .values('created_at__date')
+        .values('reservation_date')
         .annotate(count=Count('id'))
     )
     
     # Aggregate into weeks
     weekly_data = defaultdict(int)
     for res in reservations:
-        res_date = res['created_at__date']
+        res_date = res['reservation_date']
         week_start = _get_week_start(res_date)
         weekly_data[week_start] += res['count']
     

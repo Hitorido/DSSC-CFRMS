@@ -379,62 +379,21 @@ git push origin feature/your-feature-name
 
 ## Testing Requirements
 
-### Before Submitting Pull Request
+### Running Tests Safely
+
+**IMPORTANT:** Always use the dedicated test entry point:
 
 ```bash
-# 1. Run all tests
-python manage.py test --keepdb --noinput
-
-# 2. Run specific module
-python manage.py test analytics --keepdb --noinput
-
-# 3. Check for N+1 queries
-python manage.py shell
-> from django.db import connection
-> from django.test.utils import CaptureQueriesContext
-> with CaptureQueriesContext() as ctx:
->     # Run your code
-> print(f"Queries: {len(ctx)}")  # Should be < 5
-
-# 4. Lint code
-python -m flake8 .
-
-# 5. Check types (if applicable)
-python -m mypy analytics/
+python test.py --keepdb
 ```
 
-### Test Requirements
+This command:
+- ✅ Uses local MySQL only (127.0.0.1:3306)
+- ✅ Never connects to Aiven cloud
+- ✅ Preserves database between runs (faster)
+- ✅ Includes safety checks before execution
 
-**Must Pass:**
-
-- ✅ All 83 existing tests
-- ✅ New tests for new features
-- ✅ No N+1 queries
-- ✅ Linting (PEP 8)
-- ✅ Type checking
-
-**Coverage Minimums:**
-
-- Analytics: 100%
-- New features: 80%+
-- Bug fixes: Include regression test
-
-### Running Specific Tests
-
-```bash
-# Test a single file
-python manage.py test analytics.tests.TestKPIs --keepdb --noinput
-
-# Test a specific test case
-python manage.py test analytics.tests.TestKPIs.test_reservation_kpis --keepdb --noinput
-
-# Run with verbosity
-python manage.py test --verbosity=2 --keepdb --noinput
-
-# Run with coverage report
-coverage run --source='.' manage.py test --keepdb --noinput
-coverage report
-```
+**Complete testing documentation:** See [TESTING.md](TESTING.md)
 
 ---
 
