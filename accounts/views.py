@@ -190,6 +190,9 @@ def home_view(request):
         'dashboard_subtitle': 'Your campus spaces, all in one place.',
         'dashboard_role': 'requester',
         'show_dashboard_analytics': show_dashboard_analytics,
+        'home_analytics_kpis': None,
+        'demand_forecast_data': None,
+        'home_recommendations': [],
         'dashboard_calendar_month': calendar_month_start.strftime('%B %Y'),
         'dashboard_calendar_previous_month': calendar_previous_month,
         'dashboard_calendar_next_month': calendar_next_month,
@@ -273,14 +276,31 @@ def home_view(request):
             'chart_has_month_data': any(monthly_counts.values()),
         })
 
-    # For admin/staff, add predictive demand forecast and prescriptive recommendations
     if user.is_admin_role or user.is_staff_role:
         try:
-            from analytics.services import PredictiveAnalytics, PrescriptiveAnalytics
-            _forecast = PredictiveAnalytics.compute_demand_forecast()
-            context['demand_forecast_data'] = _forecast
-            _recs = PrescriptiveAnalytics.generate_recommendations()
-            context['home_recommendations'] = _recs.get('recommendations', [])
+            from analytics.dashboard import build_admin_analytics
+            bundle = build_admin_analytics()
+            pred = bundle['predictive']
+            desc = bundle['descriptive']
+            context['home_analytics_kpis'] = desc
+            context['analytics_data_source'] = bundle['data_source']
+            context['demand_forecast_data'] = {
+                'historical_data': pred['historical_data'],
+                'forecast_data': pred['forecast_data'],
+                'method': pred['method'],
+                'selected_model': pred['selected_model'],
+                'reliability': pred['reliability'],
+                'reliability_reason': pred['reliability_reason'],
+                'mae': pred['mae'],
+                'wape': pred['wape'],
+                'baseline_mae': pred['baseline_mae'],
+                'r_squared_in_sample': pred['r_squared_in_sample'],
+                'forecast_30_day': pred['forecast_30_day'],
+                'forecast_90_day': pred['forecast_90_day'],
+                'direction': pred['direction'],
+                'confidence': None,
+            }
+            context['home_recommendations'] = bundle['prescriptive']['recommendations']
         except Exception:
             context['demand_forecast_data'] = None
             context['home_recommendations'] = []
