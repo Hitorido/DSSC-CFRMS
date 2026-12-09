@@ -1,22 +1,31 @@
 """
 Django test settings for DSSC-CFRMS.
 
-This module is used ONLY for multi-database routing tests. It defines both
-'default' and 'analytics' database aliases pointing to local MySQL with
-different database names, ensuring isolation during testing.
+This module is used ONLY for local testing with dedicated test databases.
+It defines both 'default' and 'analytics' database aliases pointing to
+local MySQL with different database names, ensuring complete isolation
+from production environments.
 
-The analytics alias is always present in this module so that tests can
-verify routing behavior without needing to manually manipulate
-connections._databases.
+The analytics alias is always present so that tests can verify routing
+behavior without needing to manually manipulate connections._databases.
 
 Both databases use the same local MySQL instance (127.0.0.1:3306) but
 different NAME values to guarantee complete isolation:
   - default: test_dssc_cfrms_db
   - analytics: test_dssc_analytics_routing
 
-NOTE: Explicit TEST.NAME is set for both aliases to prevent Django from
-adding a second 'test_' prefix (which would create test_test_dssc_*).
-Without TEST.NAME, Django would prepend 'test_' to the configured NAME.
+TEST DATABASE CREDENTIALS:
+  - Database user: cfrms_test (not root)
+  - Database password: Read from CFRMS_TEST_DB_PASSWORD environment variable
+  - Host: 127.0.0.1 (HARDCODED, never Aiven)
+  - Port: 3306 (HARDCODED, standard MySQL port)
+
+CRITICAL DESIGN DECISIONS:
+  1. Do NOT load .env in test settings (prevents Aiven connection)
+  2. Use cfrms_test user with database-level privileges only
+  3. Explicit TEST.NAME prevents Django from double-prefixing database names
+  4. Database credentials must come from dedicated environment variable
+  5. Never fall back to production settings or credentials
 
 IMPORTANT: This is a test-only settings module. It should NEVER be used in
 production or development environments.
@@ -25,16 +34,18 @@ production or development environments.
 import os
 import sys
 from pathlib import Path
-from dotenv import load_dotenv
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Load environment variables from .env for DB credentials if available
-load_dotenv()
+# CRITICAL: Do NOT load .env in test settings
+# Test settings must ALWAYS use dedicated test credentials to ensure
+# complete isolation from production environments (Aiven cloud).
+# If .env is loaded, Django may connect to the cloud database on accident.
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-test-key-for-phase-6-3')
+SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-test-key-for-phase-5-9')
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
@@ -89,38 +100,65 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # ---------------------------------------------------------------------------
 # Test Database Configuration
 # ---------------------------------------------------------------------------
-# Defines both 'default' and 'analytics' aliases for routing tests.
-# Both point to local MySQL with different database names for isolation.
+# CRITICAL: Test databases MUST use LOCAL MySQL ONLY, never Aiven or any
+# remote host. This configuration uses dedicated test credentials to ensure
+# complete isolation from production databases.
+#
+# Local MySQL Configuration (for tests only):
+#   - Host: 127.0.0.1 (HARDCODED, not from .env)
+#   - Port: 3306 (HARDCODED, not from .env)
+#   - User: cfrms_test (dedicated test user, database-level privileges only)
+#   - Password: Read from CFRMS_TEST_DB_PASSWORD environment variable
+#   - Databases: test_dssc_cfrms_db and test_dssc_analytics_routing
+#
+# ENVIRONMENT VARIABLE REQUIRED:
+#   CFRMS_TEST_DB_PASSWORD - Password for cfrms_test@127.0.0.1
+#   This must be set before running tests. Never hardcode passwords in source.
+#
+# If local MySQL is not available on 127.0.0.1:3306, Django will fail
+# with a clear error. Do NOT fall back to Aiven or modify these settings.
+
+# Read test database password from environment
+_test_db_password = os.getenv('CFRMS_TEST_DB_PASSWORD')
+
+if not _test_db_password:
+    raise ImproperlyConfigured(
+        "CFRMS_TEST_DB_PASSWORD environment variable is required for test execution.\n"
+        "This must be the password for the 'cfrms_test' database user at 127.0.0.1.\n"
+        "Set it in your shell before running tests:\n"
+        "  export CFRMS_TEST_DB_PASSWORD='your_test_password'\n"
+        "  python test.py"
+    )
 
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'test_dssc_cfrms_db',
-        'USER': os.getenv('DB_USER', 'root'),
-        'PASSWORD': os.getenv('DB_PASSWORD', ''),
-        'HOST': os.getenv('DB_HOST', '127.0.0.1'),
-        'PORT': os.getenv('DB_PORT', '3306'),
+        'NAME': 'test_dssc_cfrms_isolated',
+        'USER': 'cfrms_test',  # Dedicated test user (database-level privileges only)
+        'PASSWORD': _test_db_password,  # From CFRMS_TEST_DB_PASSWORD environment variable
+        'HOST': '127.0.0.1',  # HARDCODED: Local MySQL only (never Aiven)
+        'PORT': '3306',  # HARDCODED: Local MySQL standard port
         'OPTIONS': {
             'charset': 'utf8mb4',
             'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
         },
         'TEST': {
-            'NAME': 'test_dssc_cfrms_db',  # Explicit test DB name to prevent double prefix
+            'NAME': 'test_dssc_cfrms_isolated',  # Explicit test DB name to prevent double prefix
         },
     },
     'analytics': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'test_dssc_analytics_routing',
-        'USER': os.getenv('DB_USER', 'root'),
-        'PASSWORD': os.getenv('DB_PASSWORD', ''),
-        'HOST': os.getenv('DB_HOST', '127.0.0.1'),
-        'PORT': os.getenv('DB_PORT', '3306'),
+        'NAME': 'test_dssc_analytics_isolated',
+        'USER': 'cfrms_test',  # Dedicated test user (database-level privileges only)
+        'PASSWORD': _test_db_password,  # From CFRMS_TEST_DB_PASSWORD environment variable
+        'HOST': '127.0.0.1',  # HARDCODED: Local MySQL only (never Aiven)
+        'PORT': '3306',  # HARDCODED: Local MySQL standard port
         'OPTIONS': {
             'charset': 'utf8mb4',
             'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
         },
         'TEST': {
-            'NAME': 'test_dssc_analytics_routing',  # Explicit test DB name to prevent double prefix
+            'NAME': 'test_dssc_analytics_isolated',  # Explicit test DB name to prevent double prefix
         },
     },
 }

@@ -4,6 +4,189 @@ from django.core.validators import MinValueValidator
 from django.db import models
 
 
+class EquipmentType(models.Model):
+    """
+    Categorizes types of equipment and amenities available in facilities.
+    
+    Examples: AC, Electric Fan, Electrical Outlets, WiFi, Projector, etc.
+    """
+    name = models.CharField(
+        max_length=100,
+        unique=True,
+        help_text='Equipment type name (e.g., Air Conditioner, Projector, WiFi Router)',
+    )
+    description = models.TextField(
+        blank=True,
+        default='',
+        help_text='Description of this equipment type',
+    )
+    is_amenity = models.BooleanField(
+        default=False,
+        help_text='If True, this is an amenity (not easily quantifiable); if False, it is equipment with quantity',
+    )
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        help_text='Timestamp when this equipment type was created',
+    )
+    updated_at = models.DateTimeField(
+        auto_now=True,
+        help_text='Timestamp when this equipment type was last updated',
+    )
+
+    class Meta:
+        verbose_name = 'Equipment Type'
+        verbose_name_plural = 'Equipment Types'
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
+class FacilityEquipment(models.Model):
+    """
+    Tracks specific equipment instances at a facility.
+    
+    For each piece of equipment, tracks:
+    - Quantity available (total)
+    - Quantity functional
+    - Quantity nonfunctional
+    - Maintenance-needed quantity
+    - Condition status
+    - Optional remarks
+    """
+    
+    class ConditionStatus(models.TextChoices):
+        UNKNOWN = 'unknown', 'Unknown'
+        OPERATIONAL = 'operational', 'Operational'
+        DEGRADED = 'degraded', 'Degraded (Partially Working)'
+        NONFUNCTIONAL = 'nonfunctional', 'Nonfunctional'
+        MAINTENANCE_NEEDED = 'maintenance_needed', 'Requires Maintenance'
+
+    facility = models.ForeignKey(
+        'Facility',
+        on_delete=models.CASCADE,
+        related_name='equipment_items',
+        help_text='Facility where this equipment is located',
+    )
+    equipment_type = models.ForeignKey(
+        EquipmentType,
+        on_delete=models.PROTECT,
+        related_name='facility_installations',
+        help_text='Type of equipment',
+    )
+    quantity_total = models.PositiveIntegerField(
+        default=0,
+        help_text='Total number of this equipment in the facility',
+    )
+    quantity_functional = models.PositiveIntegerField(
+        default=0,
+        help_text='Number of functional units',
+    )
+    quantity_nonfunctional = models.PositiveIntegerField(
+        default=0,
+        help_text='Number of nonfunctional units',
+    )
+    quantity_maintenance_needed = models.PositiveIntegerField(
+        default=0,
+        help_text='Number of units requiring maintenance',
+    )
+    condition_status = models.CharField(
+        max_length=30,
+        choices=ConditionStatus.choices,
+        default=ConditionStatus.UNKNOWN,
+        help_text='Overall condition status of this equipment',
+    )
+    remarks = models.TextField(
+        blank=True,
+        default='',
+        help_text='Optional notes about condition, issues, or maintenance history',
+    )
+    last_inspection_date = models.DateField(
+        null=True,
+        blank=True,
+        help_text='Date of last inspection or condition assessment',
+    )
+    is_synthetic = models.BooleanField(
+        default=False,
+        help_text='True if this record was created by the synthetic data generator',
+    )
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        help_text='Timestamp when this equipment record was created',
+    )
+    updated_at = models.DateTimeField(
+        auto_now=True,
+        help_text='Timestamp when this equipment record was last updated',
+    )
+
+    class Meta:
+        verbose_name = 'Facility Equipment'
+        verbose_name_plural = 'Facility Equipment'
+        ordering = ['facility', 'equipment_type__name']
+        unique_together = ('facility', 'equipment_type')
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantity_total__gte=0),
+                name='fac_equip_qty_total_nonneg',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantity_functional__gte=0),
+                name='fac_equip_qty_functional_nonneg',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantity_nonfunctional__gte=0),
+                name='fac_equip_qty_nonfunctional_nonneg',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantity_maintenance_needed__gte=0),
+                name='fac_equip_qty_maintenance_nonneg',
+            ),
+        ]
+
+    def clean(self):
+        """Validate that quantities are consistent."""
+        errors = {}
+        
+        # functional + nonfunctional + maintenance_needed should not exceed total
+        accounted_for = self.quantity_functional + self.quantity_nonfunctional + self.quantity_maintenance_needed
+        if accounted_for > self.quantity_total:
+            errors['quantity_total'] = (
+                f'Functional ({self.quantity_functional}) + Nonfunctional ({self.quantity_nonfunctional}) '
+                f'+ Maintenance Needed ({self.quantity_maintenance_needed}) = {accounted_for} '
+                f'exceeds total ({self.quantity_total})'
+            )
+        
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        """Run validation before saving."""
+        self.clean()
+        super().save(*args, **kwargs)
+
+    @property
+    def quantity_unknown(self):
+        """Return quantity not accounted for in known states."""
+        return self.quantity_total - (
+            self.quantity_functional + self.quantity_nonfunctional + self.quantity_maintenance_needed
+        )
+
+    @property
+    def operational_percentage(self):
+        """Return percentage of equipment that is functional (0-100)."""
+        if self.quantity_total == 0:
+            return 0
+        return round((self.quantity_functional / self.quantity_total) * 100, 1)
+
+    @property
+    def has_equipment(self):
+        """Return True if facility has any quantity of this equipment."""
+        return self.quantity_total > 0
+
+    def __str__(self):
+        return f"{self.facility.name} - {self.equipment_type.name} ({self.quantity_functional}/{self.quantity_total} functional)"
+
+
 class FacilityType(models.Model):
     """
     Categorizes campus facilities (e.g., Classroom, Laboratory, Auditorium, Conference Room).

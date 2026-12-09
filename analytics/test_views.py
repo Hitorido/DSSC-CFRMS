@@ -724,3 +724,284 @@ class AnalyticsViewsTestCase(TestCase):
         
         # December has 31 days
         self.assertEqual(len(data['calendar']), 31)
+
+
+    # ========================================================================
+    # NEW ENDPOINTS (TASK 3): Facility Health Overview, Detail, Issues
+    # ========================================================================
+
+    def test_facility_health_overview_response_structure(self):
+        """Facility health overview endpoint returns correct JSON structure."""
+        self.client.login(username='admin_user', password='testpass123')
+        response = self.client.get(reverse('analytics:facility-health-overview'))
+        
+        self.assertEqual(response.status_code, 200)
+        data = json.loads(response.content)
+        
+        # Should have facilities key
+        self.assertIn('facilities', data)
+        
+        # facilities should be a list
+        self.assertIsInstance(data['facilities'], list)
+        
+        # Each facility should have required fields
+        if len(data['facilities']) > 0:
+            facility = data['facilities'][0]
+            required = ['facility_id', 'facility_name', 'health_status', 
+                       'demand_level', 'maintenance_burden', 'has_ac', 'is_concerning']
+            for field in required:
+                self.assertIn(field, facility, f"Missing field: {field}")
+            
+            # Validate enum values
+            self.assertIn(facility['health_status'], ['excellent', 'good', 'fair', 'poor'])
+            self.assertIn(facility['demand_level'], ['high', 'medium', 'low'])
+            self.assertIn(facility['maintenance_burden'], ['high', 'medium', 'low'])
+            self.assertIsInstance(facility['has_ac'], bool)
+            self.assertIsInstance(facility['is_concerning'], bool)
+
+    def test_facility_health_overview_sorted_by_health_status(self):
+        """Facility health overview results are sorted by health status (poor to good)."""
+        self.client.login(username='admin_user', password='testpass123')
+        response = self.client.get(reverse('analytics:facility-health-overview'))
+        
+        self.assertEqual(response.status_code, 200)
+        data = json.loads(response.content)
+        
+        # Verify sorting order if multiple facilities
+        if len(data['facilities']) > 1:
+            status_order = {'poor': 0, 'fair': 1, 'good': 2, 'excellent': 3}
+            for i in range(len(data['facilities']) - 1):
+                current = status_order.get(data['facilities'][i]['health_status'], 4)
+                next_val = status_order.get(data['facilities'][i+1]['health_status'], 4)
+                self.assertLessEqual(current, next_val, "Facilities should be sorted by health status")
+
+    def test_facility_health_overview_admin_only(self):
+        """Facility health overview requires ADMIN role."""
+        self.client.login(username='staff_user', password='testpass123')
+        response = self.client.get(reverse('analytics:facility-health-overview'))
+        
+        self.assertEqual(response.status_code, 403)
+        data = json.loads(response.content)
+        self.assertEqual(data['error'], 'Permission denied')
+
+    def test_facility_health_overview_database_unavailable(self):
+        """Facility health overview handles database unavailability."""
+        self.client.login(username='admin_user', password='testpass123')
+        
+        with patch('analytics.views.services.ConditionAnalytics.get_facility_health_metrics') as mock:
+            mock.side_effect = RuntimeError("Analytics database not configured")
+            response = self.client.get(reverse('analytics:facility-health-overview'))
+        
+        self.assertEqual(response.status_code, 503)
+
+    def test_facility_health_detail_response_structure(self):
+        """Facility health detail endpoint returns correct JSON structure."""
+        self.client.login(username='admin_user', password='testpass123')
+        
+        # Get detail for the test facility
+        response = self.client.get(
+            reverse('analytics:facility-health-detail', args=[self.facility.id])
+        )
+        
+        self.assertEqual(response.status_code, 200)
+        data = json.loads(response.content)
+        
+        # Should have required top-level fields
+        required_top = ['facility_id', 'facility_name', 'health_status', 'metrics', 'recommendations']
+        for field in required_top:
+            self.assertIn(field, data, f"Missing top-level field: {field}")
+        
+        # health_status should be valid
+        self.assertIn(data['health_status'], ['excellent', 'good', 'fair', 'poor'])
+        
+        # metrics should have required sub-fields
+        metrics = data['metrics']
+        required_metrics = ['equipment', 'maintenance', 'demand', 'combined_assessment']
+        for field in required_metrics:
+            self.assertIn(field, metrics, f"Missing metrics field: {field}")
+        
+        # recommendations should be a list
+        self.assertIsInstance(data['recommendations'], list)
+
+    def test_facility_health_detail_equipment_metrics(self):
+        """Facility health detail includes equipment analysis."""
+        self.client.login(username='admin_user', password='testpass123')
+        
+        response = self.client.get(
+            reverse('analytics:facility-health-detail', args=[self.facility.id])
+        )
+        
+        self.assertEqual(response.status_code, 200)
+        data = json.loads(response.content)
+        
+        # Check equipment structure
+        equipment = data['metrics']['equipment']
+        required = ['has_ac', 'ac_count', 'equipment_types']
+        for field in required:
+            self.assertIn(field, equipment, f"Missing equipment field: {field}")
+        
+        # Type checks
+        self.assertIsInstance(equipment['has_ac'], bool)
+        self.assertIsInstance(equipment['equipment_types'], list)
+
+    def test_facility_health_detail_maintenance_metrics(self):
+        """Facility health detail includes maintenance analysis."""
+        self.client.login(username='admin_user', password='testpass123')
+        
+        response = self.client.get(
+            reverse('analytics:facility-health-detail', args=[self.facility.id])
+        )
+        
+        self.assertEqual(response.status_code, 200)
+        data = json.loads(response.content)
+        
+        # Check maintenance structure
+        maintenance = data['metrics']['maintenance']
+        required = ['scheduled_count', 'completed_count', 'cancelled_count', 
+                   'has_pending_maintenance', 'maintenance_types']
+        for field in required:
+            self.assertIn(field, maintenance, f"Missing maintenance field: {field}")
+
+    def test_facility_health_detail_demand_metrics(self):
+        """Facility health detail includes demand analysis."""
+        self.client.login(username='admin_user', password='testpass123')
+        
+        response = self.client.get(
+            reverse('analytics:facility-health-detail', args=[self.facility.id])
+        )
+        
+        self.assertEqual(response.status_code, 200)
+        data = json.loads(response.content)
+        
+        # Check demand structure
+        demand = data['metrics']['demand']
+        required = ['booking_intensity', 'demand_level', 'approved_reservations', 
+                   'capacity', 'occupancy_percent']
+        for field in required:
+            self.assertIn(field, demand, f"Missing demand field: {field}")
+        
+        # Validate values
+        self.assertIn(demand['demand_level'], ['high', 'medium', 'low'])
+        self.assertGreaterEqual(demand['booking_intensity'], 0.0)
+
+    def test_facility_health_detail_not_found(self):
+        """Facility health detail returns 404 for non-existent facility."""
+        self.client.login(username='admin_user', password='testpass123')
+        
+        response = self.client.get(
+            reverse('analytics:facility-health-detail', args=[99999])
+        )
+        
+        self.assertEqual(response.status_code, 404)
+        data = json.loads(response.content)
+        self.assertEqual(data['error'], 'Not found')
+        self.assertIn('does not exist', data['detail'])
+
+    def test_facility_health_detail_admin_only(self):
+        """Facility health detail requires ADMIN role."""
+        self.client.login(username='requester_user', password='testpass123')
+        
+        response = self.client.get(
+            reverse('analytics:facility-health-detail', args=[self.facility.id])
+        )
+        
+        self.assertEqual(response.status_code, 403)
+
+    def test_facility_health_issues_response_structure(self):
+        """Facility health issues endpoint returns correct JSON structure."""
+        self.client.login(username='admin_user', password='testpass123')
+        response = self.client.get(reverse('analytics:facility-health-issues'))
+        
+        self.assertEqual(response.status_code, 200)
+        data = json.loads(response.content)
+        
+        # Should have issues key
+        self.assertIn('issues', data)
+        
+        # issues should be a list
+        self.assertIsInstance(data['issues'], list)
+        
+        # Each issue should have required fields
+        if len(data['issues']) > 0:
+            issue = data['issues'][0]
+            required = ['facility_id', 'facility_name', 'issue_type', 
+                       'severity', 'description']
+            for field in required:
+                self.assertIn(field, issue, f"Missing field in issue: {field}")
+            
+            # Validate enum values
+            valid_types = ['high_demand_pending_maintenance', 'high_maintenance_burden',
+                          'ac_unavailable_high_demand', 'frequent_maintenance']
+            self.assertIn(issue['issue_type'], valid_types)
+            self.assertIn(issue['severity'], ['high', 'medium'])
+
+    def test_facility_health_issues_sorted_by_severity(self):
+        """Facility health issues are sorted by severity (high first)."""
+        self.client.login(username='admin_user', password='testpass123')
+        response = self.client.get(reverse('analytics:facility-health-issues'))
+        
+        self.assertEqual(response.status_code, 200)
+        data = json.loads(response.content)
+        
+        # Verify sorting if multiple issues
+        if len(data['issues']) > 1:
+            severity_order = {'high': 0, 'medium': 1}
+            for i in range(len(data['issues']) - 1):
+                current = severity_order.get(data['issues'][i]['severity'], 2)
+                next_val = severity_order.get(data['issues'][i+1]['severity'], 2)
+                self.assertLessEqual(current, next_val, "Issues should be sorted by severity")
+
+    def test_facility_health_issues_admin_only(self):
+        """Facility health issues requires ADMIN role."""
+        self.client.login(username='staff_user', password='testpass123')
+        response = self.client.get(reverse('analytics:facility-health-issues'))
+        
+        self.assertEqual(response.status_code, 403)
+        data = json.loads(response.content)
+        self.assertEqual(data['error'], 'Permission denied')
+
+    def test_facility_health_issues_database_unavailable(self):
+        """Facility health issues handles database unavailability."""
+        self.client.login(username='admin_user', password='testpass123')
+        
+        with patch('analytics.views.services.ConditionAnalytics.identify_facility_health_issues') as mock:
+            mock.side_effect = RuntimeError("Analytics database not configured")
+            response = self.client.get(reverse('analytics:facility-health-issues'))
+        
+        self.assertEqual(response.status_code, 503)
+
+    def test_facility_health_issues_empty_response(self):
+        """Facility health issues handles empty results gracefully."""
+        self.client.login(username='admin_user', password='testpass123')
+        
+        # Mock to return no issues
+        with patch('analytics.views.services.ConditionAnalytics.identify_facility_health_issues') as mock:
+            mock.return_value = []
+            response = self.client.get(reverse('analytics:facility-health-issues'))
+        
+        self.assertEqual(response.status_code, 200)
+        data = json.loads(response.content)
+        self.assertEqual(data['issues'], [])
+
+    def test_facility_health_endpoints_http_methods(self):
+        """Facility health endpoints only accept GET method."""
+        self.client.login(username='admin_user', password='testpass123')
+        
+        endpoints = [
+            reverse('analytics:facility-health-overview'),
+            reverse('analytics:facility-health-detail', args=[self.facility.id]),
+            reverse('analytics:facility-health-issues'),
+        ]
+        
+        for endpoint in endpoints:
+            # POST should not be allowed
+            response = self.client.post(endpoint)
+            self.assertEqual(response.status_code, 405, f"POST not allowed on {endpoint}")
+            
+            # PUT should not be allowed
+            response = self.client.put(endpoint)
+            self.assertEqual(response.status_code, 405, f"PUT not allowed on {endpoint}")
+            
+            # DELETE should not be allowed
+            response = self.client.delete(endpoint)
+            self.assertEqual(response.status_code, 405, f"DELETE not allowed on {endpoint}")

@@ -1,0 +1,289 @@
+================================================================================
+PHASE 5 — DEDICATED LOCAL MYSQL TEST USER SETUP
+APPROVAL CHECKLIST & DECISION FORM
+================================================================================
+
+Date: December 2, 2026
+Status: AWAITING USER APPROVAL
+
+================================================================================
+FOUR REQUIRED APPROVALS
+================================================================================
+
+APPROVAL 1: Configuration Approach
+─────────────────────────────────────────────────────────────────────────────
+
+Question: Do you approve using a dedicated 'cfrms_test' user with local 
+configuration file (not committed to Git)?
+
+What it means:
+  • MySQL admin creates new user 'cfrms_test'@'127.0.0.1'
+  • Each developer stores credentials in local config/settings_test_local.py
+  • Local config file is in .gitignore (never committed)
+  • Different from production database approach
+
+Your decision:
+  [ ] YES - Approve dedicated test user approach (RECOMMENDED)
+  [ ] NO  - Request different approach (please specify below)
+
+Comments:
+  ___________________________________________________________________
+  ___________________________________________________________________
+
+
+APPROVAL 2: MySQL User Creation
+─────────────────────────────────────────────────────────────────────────────
+
+Question: Do you authorize creating MySQL test user 'cfrms_test'@'127.0.0.1'?
+
+What it means:
+  • User will be created with specific test-only privileges
+  • User cannot be undone without explicit DROP command
+  • Requires MySQL admin or root access
+  • Cannot connect to production or Aiven databases
+
+Your decision:
+  [ ] YES - Authorize SQL user creation (RECOMMENDED)
+  [ ] NO  - Use alternative approach (please specify)
+
+Comments:
+  ___________________________________________________________________
+  ___________________________________________________________________
+
+
+APPROVAL 3: Local Configuration File Creation
+─────────────────────────────────────────────────────────────────────────────
+
+Question: Do you authorize creating config/settings_test_local.py?
+
+What it means:
+  • New file will store test database credentials locally
+  • File will NOT be committed to Git (.gitignore excludes it)
+  • Each developer maintains their own copy
+  • Credentials never exposed in version control
+
+Your decision:
+  [ ] YES - Create local config file (RECOMMENDED)
+  [ ] NO  - Request different credential storage location
+
+If NO, where should credentials be stored?
+  ___________________________________________________________________
+
+
+APPROVAL 4: .gitignore Modification
+─────────────────────────────────────────────────────────────────────────────
+
+Question: Do you authorize adding 'config/settings_test_local.py' to .gitignore?
+
+What it means:
+  • Local config file will be excluded from version control
+  • Prevents accidental credential commits
+  • Standard practice for sensitive files
+  • Git will ignore file from now on
+
+Your decision:
+  [ ] YES - Modify .gitignore (RECOMMENDED)
+  [ ] NO  - Use different exclusion method (please specify)
+
+Comments:
+  ___________________________________________________________________
+
+
+================================================================================
+CLARIFICATION QUESTIONS (Answer all)
+================================================================================
+
+1. MySQL Admin Access
+   Who will run the SQL commands?
+   [ ] I will (MySQL admin access available)
+   [ ] IT team will (provide commands to them)
+   [ ] Other: _______________________________________________________
+
+2. Local Credentials Storage
+   Is storing test credentials in local (non-tracked) file acceptable?
+   [ ] YES - Preferred approach
+   [ ] NO - Request alternative (specify): _________________________
+
+3. Team Usage
+   Will other developers need this setup?
+   [ ] NO - Just for me
+   [ ] YES - Multiple team members (count: ______)
+   [ ] MAYBE - Plan for future team expansion
+
+4. Password Choice
+   Should we use the default password 'cfrms_test_password' or different?
+   [ ] Use default password
+   [ ] Use custom password: _______________________________________
+
+5. Additional Setup
+   Should conftest.py be created for auto-loading local settings?
+   [ ] YES - Create optional conftest.py for convenience
+   [ ] NO - Skip optional features, bare minimum only
+
+6. Timing
+   When should execution proceed after approval?
+   [ ] IMMEDIATELY - Start right away
+   [ ] AFTER I CONFIRM - Wait for explicit go-ahead
+   [ ] LATER - Schedule for specific time: ________________________
+
+7. Alternatives
+   Have you considered alternative approaches?
+   [ ] YES - Approve recommended approach
+   [ ] NO - Want to explore alternatives first
+
+   If NO, which alternative interests you?
+   [ ] Root password approach (not recommended)
+   [ ] Docker MySQL (additional setup)
+   [ ] Cloud database for testing (not recommended)
+   [ ] Other: _______________________________________________________
+
+================================================================================
+CONFIRMATION SECTION
+================================================================================
+
+I have read and understood:
+  [ ] PHASE_5_PREPARATION.md (detailed analysis)
+  [ ] PHASE_5_EXECUTION_PLAN.md (exact commands)
+  [ ] PHASE_5_STATUS.md (current status)
+  [ ] PHASE_5_FINAL_SUMMARY.md (this approval form)
+
+I understand:
+  [ ] NO files will be created without approval
+  [ ] NO MySQL commands will be executed without approval
+  [ ] NO .gitignore modifications without approval
+  [ ] All changes are reversible
+  [ ] Security is maintained throughout
+
+I am authorizing:
+  [ ] All four approvals above (all checkboxes marked YES)
+  [ ] No production data will be affected
+  [ ] No credentials will be exposed
+  [ ] No systems will become unstable
+
+User Signature / Authorization:
+  ___________________________________________________________________
+
+Date:
+  ___________________________________________________________________
+
+Contact (if issues arise):
+  ___________________________________________________________________
+
+
+================================================================================
+WHAT HAPPENS AFTER APPROVAL
+================================================================================
+
+If ALL four approvals are YES:
+
+1. I will create: config/settings_test_local.py
+   - Contains test database credentials
+   - Ready to copy-paste provided content
+
+2. I will modify: .gitignore
+   - Add one line: config/settings_test_local.py
+   - Tracked in Git (safe to commit)
+
+3. I will provide: Exact SQL commands for MySQL admin
+   - 6 SQL commands, copy-paste ready
+   - MySQL admin runs in their environment
+
+4. I will verify: Django test infrastructure
+   - Run Django system checks
+   - Confirm database connectivity
+   - Run sample test to verify setup
+
+5. I will report: Completion status
+   - All tests passed
+   - System ready for full test suite
+   - Next steps for feature implementation
+
+
+================================================================================
+WHAT HAPPENS IF APPROVAL IS WITHHELD
+================================================================================
+
+If any approval is NO or unclear:
+
+1. I will NOT create any files
+2. I will NOT modify any configuration
+3. I will NOT execute any SQL commands
+4. I will NOT make any system changes
+
+Instead:
+1. Document your requested changes
+2. Revise approach accordingly
+3. Return to approval step
+4. Wait for all four approvals
+
+
+================================================================================
+TIMELINE
+
+One-time setup (after approval):
+  5-10 min  - MySQL admin creates user
+   3-5 min  - Developer creates local config file
+   1 min    - Update .gitignore
+   5-10 min - Run verification tests
+  ───────────────────────────────
+  ~30 min   - Total setup time
+
+Subsequent test runs:
+  < 1 sec   - Tests execute (cached database with --keepdb)
+
+
+================================================================================
+RISKS (All Mitigated)
+
+Risk                      Mitigation
+────────────────────────  ────────────────────────────────────────
+Credentials in Git        → .gitignore prevents commits
+Accidental Aiven access   → Hardcoded settings, .env not loaded
+Data corruption           → Separate test_* databases
+Privilege escalation      → Dedicated user, no GRANT/SUPER
+Test data in production   → Different database names
+MySQL instability         → No root/system settings changed
+Credential exposure       → Local file only, not tracked
+Rollback difficulty       → Can DROP user, delete file
+
+
+================================================================================
+NEXT STEP: RETURN THIS FORM
+
+Please send back this checklist with:
+  1. All four approvals marked YES or NO
+  2. All clarification questions answered
+  3. Any additional comments or concerns
+  4. User signature or authorization
+
+Once received with all YES approvals, I will:
+  - Create config/settings_test_local.py
+  - Update .gitignore
+  - Run verification tests
+  - Report completion
+
+================================================================================
+QUESTIONS?
+
+Review these documents for more information:
+  - PHASE_5_PREPARATION.md   (Why this approach)
+  - PHASE_5_EXECUTION_PLAN.md (How to execute)
+  - PHASE_5_STATUS.md        (Current status)
+  - PHASE_5_FINAL_SUMMARY.md (Complete context)
+
+For specific questions about:
+  - SQL commands → See PHASE_5_EXECUTION_PLAN.md Part 1
+  - File contents → See PHASE_5_EXECUTION_PLAN.md Part 2
+  - Verification → See PHASE_5_EXECUTION_PLAN.md Part 3
+  - Rollback → See PHASE_5_EXECUTION_PLAN.md Part 4
+  - Analysis → See PHASE_5_PREPARATION.md
+  - Timeline → See PHASE_5_STATUS.md
+
+================================================================================
+END OF APPROVAL CHECKLIST
+================================================================================
+
+Status: AWAITING COMPLETION AND RETURN
+
+Please return this completed checklist to proceed to Phase 5 execution.
+

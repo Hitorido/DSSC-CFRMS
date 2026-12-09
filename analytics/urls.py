@@ -41,6 +41,15 @@ urlpatterns = [
     # Recommendations endpoint (Task 9)
     path('recommendations/', views.recommendations, name='recommendations'),
     
+    # Facility health overview endpoint (Task 3)
+    path('facility-health-overview/', views.facility_health_overview, name='facility-health-overview'),
+    
+    # Facility health detail endpoint (Task 3)
+    path('facility-health/<int:facility_id>/', views.facility_health_detail, name='facility-health-detail'),
+    
+    # Facility health issues endpoint (Task 3)
+    path('facility-health-issues/', views.facility_health_issues, name='facility-health-issues'),
+    
     # System calendar endpoint (Task 9)
     path('system-calendar/', views.system_calendar, name='system-calendar'),
 ]
