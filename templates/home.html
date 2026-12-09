@@ -655,12 +655,23 @@
     </div>
     <span class="dashboard-analytics-scope">
       <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>
-      {% if chart_data_scope == 'synthetic' %}Synthetic analytics sample
+      {% if analytics_data_source and "mixed_data" in analytics_data_source %}Mixed: synthetic + 1 operational
+      {% elif chart_data_scope == 'synthetic' %}Synthetic analytics sample
       {% elif user.is_reservation_reviewer %}Campus-wide data
       {% elif user.is_unassigned_faculty_account %}Faculty
       {% else %}Your reservations{% endif %}
     </span>
   </div>
+  {% if home_analytics_kpis %}
+  <p class="small text-muted mb-3">{{ home_analytics_kpis.total_reservations }} reservations ({{ home_analytics_kpis.synthetic_count }} synthetic · {{ home_analytics_kpis.operational_count }} operational). Scheduled-hour utilization {{ home_analytics_kpis.avg_scheduled_hour_utilization_percent }}% is booked hours ÷ operating hours, not occupancy. Not actual DSSC history.</p>
+  <div class="row g-2 mb-3">
+    <div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Pending</div><strong>{{ home_analytics_kpis.pending_count }}</strong></div></div>
+    <div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Approved</div><strong>{{ home_analytics_kpis.approved_count }}</strong></div></div>
+    <div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Completed</div><strong>{{ home_analytics_kpis.completed_count }}</strong></div></div>
+    <div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Rejected</div><strong>{{ home_analytics_kpis.rejected_count }}</strong></div></div>
+    <div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Cancelled</div><strong>{{ home_analytics_kpis.cancelled_count }}</strong></div></div>
+  </div>
+  {% endif %}
 
   <div class="row g-3">
     <div class="col-12 col-xl-6">
@@ -815,9 +826,16 @@
         <i class="bi bi-graph-up-arrow me-2"></i>Demand Forecast
         <span class="section-eyebrow ms-2">PREDICTIVE ANALYTICS</span>
       </span>
-      <span class="badge bg-light text-dark fw-normal">Confidence: {{ demand_forecast_data.confidence|floatformat:0 }}%</span>
+      <span class="badge {% if demand_forecast_data.reliability == 'High' %}bg-success{% elif demand_forecast_data.reliability == 'Moderate' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">Reliability: {{ demand_forecast_data.reliability|default:"Low" }}</span>
     </div>
     <div class="p-4">
+      <div class="row g-2 mb-3 small">
+        <div class="col-6 col-md-3"><div class="text-muted">30-day forecast</div><strong>{{ demand_forecast_data.forecast_30_day|default:"n/a" }}</strong></div>
+        <div class="col-6 col-md-3"><div class="text-muted">90-day forecast</div><strong>{{ demand_forecast_data.forecast_90_day|default:"n/a" }}</strong></div>
+        <div class="col-6 col-md-3"><div class="text-muted">Direction</div><strong>{{ demand_forecast_data.direction|default:"n/a" }}</strong> <span class="text-muted">({{ demand_forecast_data.selected_model }})</span></div>
+        <div class="col-6 col-md-3"><div class="text-muted">Holdout MAE</div><strong>{{ demand_forecast_data.mae|default:"n/a" }}</strong> vs mean {{ demand_forecast_data.baseline_mae|default:"n/a" }}</div>
+      </div>
+      <p class="small text-muted mb-3">{{ demand_forecast_data.reliability_reason }} In-sample R² {{ demand_forecast_data.r_squared_in_sample|default:"n/a" }} is goodness-of-fit, not confidence. {{ demand_forecast_data.method }}</p>
       <canvas id="homeDemandForecastChart" height="80"></canvas>
     </div>
   </div>
@@ -835,7 +853,7 @@
     </div>
     <div class="p-4">
       <div class="row g-3">
-        {% for rec in home_recommendations|slice:":4" %}
+        {% for rec in home_recommendations %}
         <div class="col-12 col-md-6">
           <div class="cfrms-card p-3 h-100">
             <div class="d-flex align-items-start gap-3">
@@ -848,6 +866,7 @@
                   <span class="badge {% if rec.priority == 'high' %}bg-danger{% elif rec.priority == 'medium' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}" style="font-size:.7rem;">{{ rec.priority|upper }}</span>
                 </div>
                 <p class="text-muted mb-1" style="font-size:.82rem;">{{ rec.description }}</p>
+                {% if rec.evidence %}<small class="d-block mb-1"><strong>Evidence:</strong> {{ rec.evidence }}</small>{% endif %}
                 {% if rec.action %}
                 <small class="text-muted d-block"><i class="bi bi-arrow-right me-1"></i>{{ rec.action }}</small>
                 {% endif %}

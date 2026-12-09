@@ -1,0 +1,12 @@
+* [33md98336e[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mdevelop[m[33m)[m feat:finalizing ui
+*   [33m89823db[m Merge remote-tracking branch 'origin/develop' into develop
+[32m|[m[33m\[m  
+[32m|[m * [33m963456d[m[33m ([m[1;31morigin/develop[m[33m)[m Add animated dashboard icons and polish auth pages
+* [33m|[m [33mbfb07f9[m feat: analytics improvements
+[33m|[m[33m/[m  
+* [33mcd6dbba[m Add custom 'trim' template filter to fix TemplateSyntaxError
+* [33m457036b[m Add custom 'split' template filter for facilities app to fix TemplateSyntaxError
+* [33m7b0f383[m Allow appeals to be approved and rejected like pending reservations
+* [33m770dd4e[m Fix calendar colors visibility, Book a Facility button styling, and add appeal review functionality for staff/admin
+* [33m4ca390b[m Fix APPEAL status display to show Appeal instead of Cancelled
+* [33m5ab9d8d[m Fix: Appeal notification - create individual notifications for all staff/admin users instead of null recipient
