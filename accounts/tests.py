@@ -15,6 +15,7 @@ class AuthAndRBACTestCase(TestCase):
     Tests for CFRMS authentication (login/logout) and
     role-based access control (REQUESTER, STAFF, ADMIN).
     """
+    databases = {'default', 'analytics'}
 
     def setUp(self):
         self.client = Client()
@@ -273,6 +274,7 @@ class DashboardKPITestCase(TestCase):
     Verifies total facilities, total reservations, pending, approved, today's count,
     role-based scoping for requesters vs staff/admin, and anonymous redirection.
     """
+    databases = {'default', 'analytics'}
 
     def setUp(self):
         self.client = Client()

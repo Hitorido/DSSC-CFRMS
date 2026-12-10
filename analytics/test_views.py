@@ -15,7 +15,7 @@ import json
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, Client, override_settings
+from django.test import TestCase, Client
 from django.urls import reverse
 from django.utils import timezone
 
@@ -26,25 +26,6 @@ from analytics import services
 User = get_user_model()
 
 
-@override_settings(
-    DATABASES={
-        'default': {
-            'ENGINE': 'django.db.backends.mysql',
-            'NAME': 'test_dssc_cfrms_db',
-            'USER': 'root',
-            'PASSWORD': '',
-            'HOST': '127.0.0.1',
-            'PORT': '3306',
-            'OPTIONS': {
-                'charset': 'utf8mb4',
-                'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
-            },
-            'TEST': {
-                'NAME': 'test_dssc_cfrms_db',
-            },
-        },
-    }
-)
 class AnalyticsViewsTestCase(TestCase):
     """Test suite for analytics JSON API views."""
     
@@ -55,6 +36,13 @@ class AnalyticsViewsTestCase(TestCase):
         # Patch _get_analytics_db to return 'default' for all database queries
         self.mock_get_db = patch('analytics.services._get_analytics_db', return_value='default')
         self.mock_get_db.start()
+        self.analytics_db_patches = [
+            patch('analytics.services.PredictiveAnalytics._get_analytics_db', return_value='default'),
+            patch('analytics.services.PrescriptiveAnalytics._get_analytics_db', return_value='default'),
+            patch('analytics.services.ConditionAnalytics._get_analytics_db', return_value='default'),
+        ]
+        for db_patch in self.analytics_db_patches:
+            db_patch.start()
         
         # Admin user - should have access
         self.admin_user = User.objects.create_user(
@@ -122,6 +110,8 @@ class AnalyticsViewsTestCase(TestCase):
 
     def tearDown(self):
         """Clean up patches after tests complete."""
+        for db_patch in self.analytics_db_patches:
+            db_patch.stop()
         if hasattr(self, 'mock_get_db'):
             self.mock_get_db.stop()
 
@@ -229,12 +219,12 @@ class AnalyticsViewsTestCase(TestCase):
         self.assertEqual(response.status_code, 200)
         data = json.loads(response.content)
         
-        # Should be a list
-        self.assertIsInstance(data, list)
+        # The response includes source metadata alongside the facility list.
+        self.assertIsInstance(data['facilities'], list)
         
         # Each item should have required fields
-        if len(data) > 0:
-            item = data[0]
+        if data['facilities']:
+            item = data['facilities'][0]
             required = ['facility_id', 'facility_name', 'facility_type', 
                        'reservation_count', 'approved_count', 'capacity']
             for field in required:
@@ -265,12 +255,12 @@ class AnalyticsViewsTestCase(TestCase):
         self.assertEqual(response.status_code, 200)
         data = json.loads(response.content)
         
-        # Should be a list
-        self.assertIsInstance(data, list)
+        # The response includes source metadata alongside the result list.
+        self.assertIsInstance(data['data'], list)
         
         # Each item should have required fields
-        if len(data) > 0:
-            item = data[0]
+        if data['data']:
+            item = data['data'][0]
             required = ['facility_id', 'facility_name', 'facility_type',
                        'capacity', 'approved_reservations', 'booking_intensity']
             for field in required:
@@ -334,7 +324,7 @@ class AnalyticsViewsTestCase(TestCase):
         
         self.assertEqual(response.status_code, 200)
         data = json.loads(response.content)
-        self.assertIsInstance(data, list)
+        self.assertIsInstance(data['trends'], list)
 
     def test_monthly_trends_no_date_parameters(self):
         """Monthly trends with no date parameters uses defaults."""
@@ -343,7 +333,7 @@ class AnalyticsViewsTestCase(TestCase):
         
         self.assertEqual(response.status_code, 200)
         data = json.loads(response.content)
-        self.assertIsInstance(data, list)
+        self.assertIsInstance(data['trends'], list)
 
     # ========================================================================
     # EMPTY RESULT HANDLING
@@ -359,8 +349,8 @@ class AnalyticsViewsTestCase(TestCase):
         
         self.assertEqual(response.status_code, 200)
         data = json.loads(response.content)
-        # Should return empty dict, not error
-        self.assertEqual(data, {})
+        # The response includes source metadata alongside the empty distribution.
+        self.assertEqual(data['distribution'], {})
 
     def test_empty_facility_demand(self):
         """Facility demand handles empty results gracefully."""
@@ -371,8 +361,8 @@ class AnalyticsViewsTestCase(TestCase):
         
         self.assertEqual(response.status_code, 200)
         data = json.loads(response.content)
-        # Should return empty list, not error
-        self.assertEqual(data, [])
+        # The response includes source metadata alongside the empty facility list.
+        self.assertEqual(data['facilities'], [])
 
     # ========================================================================
     # DATABASE FAILURE HANDLING

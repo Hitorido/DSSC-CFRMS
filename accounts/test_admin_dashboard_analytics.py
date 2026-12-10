@@ -11,17 +11,22 @@ Tests:
 """
 
 from datetime import date, timedelta
+from unittest.mock import patch
+
+from django.db.utils import ProgrammingError
 from django.test import TestCase, Client
 from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import User
-from facilities.models import Facility, FacilityType
+from facilities.models import Facility, FacilityMaintenance, FacilityType
 from reservations.models import Reservation
 
 
 class AdminDashboardAnalyticsTests(TestCase):
     """Test admin dashboard analytics display."""
+
+    databases = {'default', 'analytics'}
 
     @classmethod
     def setUpTestData(cls):
@@ -131,6 +136,84 @@ class AdminDashboardAnalyticsTests(TestCase):
             self.assertIn('forecast_data', forecast)
             self.assertIn('reliability', forecast)
             self.assertIsNone(forecast.get('confidence'))
+            self.assertIn('comparison_30_day', forecast)
+            self.assertIn('comparison_90_day', forecast)
+            self.assertTrue(all('label' in point for point in forecast['historical_data']))
+            self.assertTrue(all('label' in point for point in forecast['forecast_data']))
+
+    def test_mixed_forecast_source_is_labeled_on_admin_and_home_dashboards(self):
+        Reservation.objects.bulk_create([
+            Reservation(
+                requested_by=User.objects.get(username='user0'),
+                facility=self.facility,
+                purpose='Synthetic demo reservation',
+                reservation_date=timezone.localdate() - timedelta(days=120),
+                start_time=timezone.now().time(),
+                end_time=timezone.now().time(),
+                status=Reservation.Status.COMPLETED,
+                is_synthetic=True,
+            ),
+        ])
+        self.client.login(username='admin_user', password='testpass123')
+
+        admin_response = self.client.get(reverse('accounts:admin_dashboard'))
+        forecast = admin_response.context['demand_forecast_data']
+        self.assertTrue(forecast['is_mixed'])
+        self.assertEqual(forecast['synthetic_count'], 1)
+        self.assertEqual(forecast['operational_count'], 1)
+        self.assertContains(admin_response, '1 synthetic and 1 operational confirmed reservations')
+        self.assertContains(admin_response, 'not actual DSSC historical behavior')
+
+        home_response = self.client.get(reverse('home'))
+        home_forecast = home_response.context['demand_forecast_data']
+        self.assertTrue(home_forecast['is_mixed'])
+        self.assertEqual(home_forecast['synthetic_count'], 1)
+        self.assertEqual(home_forecast['operational_count'], 1)
+        self.assertContains(home_response, 'Charts: synthetic analytics sample')
+        self.assertContains(home_response, 'separate synthetic analytics sample')
+        self.assertContains(home_response, '1 synthetic and 1 operational confirmed reservations')
+        self.assertContains(home_response, 'not actual DSSC historical behavior')
+        self.assertEqual(admin_response.context['prescriptive_status'], 'insufficient_data')
+        self.assertIn('synthetic and 5 operational', admin_response.context['prescriptive_source_note'])
+        self.assertEqual(home_response.context['home_prescriptive_status'], 'insufficient_data')
+        self.assertContains(admin_response, 'Recommendations are suppressed')
+        self.assertContains(home_response, 'Recommendations are suppressed')
+
+    def test_mixed_admin_and_home_dashboards_render_structured_recommendations(self):
+        Reservation.objects.bulk_create([
+            Reservation(
+                requested_by=User.objects.get(username='user0'),
+                facility=self.facility,
+                purpose='Synthetic demo reservation',
+                reservation_date=timezone.localdate() + timedelta(days=10 + index),
+                start_time=timezone.now().time(),
+                end_time=timezone.now().time(),
+                status=Reservation.Status.COMPLETED,
+                is_synthetic=True,
+            )
+            for index in range(5)
+        ])
+        self.client.login(username='admin_user', password='testpass123')
+
+        admin_response = self.client.get(reverse('accounts:admin_dashboard'))
+        self.assertEqual(admin_response.status_code, 200)
+        admin_recommendations = admin_response.context['recommendations']
+        self.assertTrue(admin_recommendations)
+        self.assertEqual(admin_recommendations[0]['priority'], 'MEDIUM')
+        self.assertContains(admin_response, 'Demand is concentrated at Test Lab')
+        self.assertContains(admin_response, 'Target:')
+        self.assertContains(admin_response, 'Evidence:')
+        self.assertContains(admin_response, 'Synthetic patterns are not observed campus behavior')
+
+        home_response = self.client.get(reverse('home'))
+        self.assertEqual(home_response.status_code, 200)
+        self.assertTrue(home_response.context['home_recommendations'])
+        self.assertEqual(
+            home_response.context['home_recommendations'][0]['priority'], 'MEDIUM'
+        )
+        self.assertContains(home_response, 'Demand is concentrated at Test Lab')
+        self.assertContains(home_response, 'Potential impact:')
+        self.assertContains(home_response, 'Synthetic patterns are not observed campus behavior')
 
     def test_dashboard_includes_system_calendar(self):
         """Test that system calendar is included."""
@@ -228,6 +311,50 @@ class AdminDashboardAnalyticsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         # Dashboard should still render even with no data
         self.assertIn('analytics_data_scope', response.context)
+        forecast = response.context['demand_forecast_data']
+        self.assertEqual(forecast['reliability'], 'Low')
+        self.assertIsNone(forecast['forecast_30_day'])
+        self.assertIsNone(forecast['forecast_90_day'])
+        self.assertEqual(forecast['historical_data'], [])
+        self.assertEqual(forecast['forecast_data'], [])
+        self.assertFalse(response.context['status_chart_has_data'])
+        self.assertFalse(response.context['monthly_chart_has_data'])
+        self.assertFalse(response.context['forecast_chart_has_data'])
+        self.assertContains(response, 'No reservation status records are available')
+        self.assertContains(response, 'No reservations were scheduled during the trailing 365 days')
+        self.assertContains(response, 'Forecast chart unavailable')
+
+        home_response = self.client.get(reverse('home'))
+        self.assertContains(home_response, 'No reservation status data is available yet')
+        self.assertContains(home_response, 'Forecast chart unavailable')
+        self.assertContains(home_response, 'separate synthetic analytics sample')
+
+    def test_optional_maintenance_table_unavailable_is_explained(self):
+        self.client.login(username='admin_user', password='testpass123')
+        with patch.object(
+            FacilityMaintenance.objects,
+            'using',
+            side_effect=ProgrammingError('optional maintenance table missing'),
+        ):
+            response = self.client.get(reverse('accounts:admin_dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context['descriptive_analytics']['maintenance']['available'])
+        self.assertContains(response, 'Maintenance records are unavailable')
+        self.assertNotContains(response, 'Total 0 · Scheduled/ongoing 0')
+
+    def test_home_analytics_error_has_safe_visible_fallback(self):
+        self.client.login(username='admin_user', password='testpass123')
+        with patch(
+            'analytics.dashboard.build_admin_analytics',
+            side_effect=RuntimeError('sensitive backend details'),
+        ):
+            with self.assertLogs('accounts.views', level='ERROR'):
+                response = self.client.get(reverse('home'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Analytics are temporarily unavailable')
+        self.assertNotContains(response, 'sensitive backend details')
 
 
 class AdminDashboardRecommendationsTests(TestCase):
@@ -306,7 +433,7 @@ class AdminDashboardRecommendationsTests(TestCase):
             self.assertIn('badge', rec)
             
             # Priority should be valid
-            self.assertIn(rec['priority'], ['high', 'medium', 'low'])
+            self.assertIn(rec['priority'], ['HIGH', 'MEDIUM', 'LOW'])
 
     def test_recommendations_priority_sorting(self):
         """Test that recommendations are sorted by priority."""
@@ -316,8 +443,8 @@ class AdminDashboardRecommendationsTests(TestCase):
         recommendations = response.context.get('recommendations', [])
         if len(recommendations) > 1:
             # Check that high priority comes before low
-            high_indices = [i for i, r in enumerate(recommendations) if r['priority'] == 'high']
-            medium_indices = [i for i, r in enumerate(recommendations) if r['priority'] == 'medium']
+            high_indices = [i for i, r in enumerate(recommendations) if r['priority'] == 'HIGH']
+            medium_indices = [i for i, r in enumerate(recommendations) if r['priority'] == 'MEDIUM']
             
             if high_indices and medium_indices:
                 self.assertLess(max(high_indices), min(medium_indices))

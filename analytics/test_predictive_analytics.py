@@ -18,7 +18,7 @@ import time
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.utils import timezone
 from django.core.cache import cache
 
@@ -29,25 +29,6 @@ from analytics.services import PredictiveAnalytics
 User = get_user_model()
 
 
-@override_settings(
-    DATABASES={
-        'default': {
-            'ENGINE': 'django.db.backends.mysql',
-            'NAME': 'test_dssc_cfrms_db',
-            'USER': 'root',
-            'PASSWORD': '',
-            'HOST': '127.0.0.1',
-            'PORT': '3306',
-            'OPTIONS': {
-                'charset': 'utf8mb4',
-                'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
-            },
-            'TEST': {
-                'NAME': 'test_dssc_cfrms_db',
-            },
-        },
-    }
-)
 class PredictiveAnalyticsTestCase(TestCase):
     """Test suite for PredictiveAnalytics service."""
     

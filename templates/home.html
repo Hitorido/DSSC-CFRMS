@@ -655,21 +655,28 @@
     </div>
     <span class="dashboard-analytics-scope">
       <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>
-      {% if analytics_data_source and "mixed_data" in analytics_data_source %}Mixed: synthetic + 1 operational
-      {% elif chart_data_scope == 'synthetic' %}Synthetic analytics sample
+      {% if chart_data_scope == 'synthetic' %}Charts: synthetic analytics sample
+      {% elif analytics_data_source and "mixed_data" in analytics_data_source %}Summary/forecast: {{ home_analytics_kpis.synthetic_count }} synthetic + {{ home_analytics_kpis.operational_count }} operational
       {% elif user.is_reservation_reviewer %}Campus-wide data
       {% elif user.is_unassigned_faculty_account %}Faculty
       {% else %}Your reservations{% endif %}
     </span>
   </div>
+  {% if home_analytics_error %}
+  <p class="alert alert-warning small" role="status">{{ home_analytics_error }}</p>
+  {% endif %}
+  {% if chart_data_scope == 'synthetic' %}
+  <p class="small text-muted mb-3" role="note">The charts below use the separate synthetic analytics sample. KPI and forecast figures, when available, use the reservation source identified in their own notes.</p>
+  {% endif %}
   {% if home_analytics_kpis %}
-  <p class="small text-muted mb-3">{{ home_analytics_kpis.total_reservations }} reservations ({{ home_analytics_kpis.synthetic_count }} synthetic · {{ home_analytics_kpis.operational_count }} operational). Scheduled-hour utilization {{ home_analytics_kpis.avg_scheduled_hour_utilization_percent }}% is booked hours ÷ operating hours, not occupancy. Not actual DSSC history.</p>
+  <p class="small text-muted mb-3">{{ home_analytics_kpis.total_reservations }} reservations ({{ home_analytics_kpis.synthetic_count }} synthetic · {{ home_analytics_kpis.operational_count }} operational). Scheduled-hour utilization {{ home_analytics_kpis.avg_scheduled_hour_utilization_percent }}% is booked hours ÷ operating hours, not occupancy. {% if home_analytics_kpis.is_mixed %}Synthetic patterns are not actual DSSC historical behavior; the mixed sample is not representative of actual campus demand.{% elif home_analytics_kpis.synthetic_count %}Synthetic patterns are not actual DSSC historical behavior.{% else %}Counts use operational reservation records.{% endif %}</p>
   <div class="row g-2 mb-3">
     <div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Pending</div><strong>{{ home_analytics_kpis.pending_count }}</strong></div></div>
     <div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Approved</div><strong>{{ home_analytics_kpis.approved_count }}</strong></div></div>
     <div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Completed</div><strong>{{ home_analytics_kpis.completed_count }}</strong></div></div>
     <div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Rejected</div><strong>{{ home_analytics_kpis.rejected_count }}</strong></div></div>
     <div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Cancelled</div><strong>{{ home_analytics_kpis.cancelled_count }}</strong></div></div>
+    {% if home_analytics_kpis.appeal_count != None %}<div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Appeal</div><strong>{{ home_analytics_kpis.appeal_count }}</strong></div></div>{% endif %}
   </div>
   {% endif %}
 
@@ -681,13 +688,15 @@
             <span class="section-eyebrow">LAST SIX MONTHS</span>
             <h3 id="monthlyChartHeading">Reservation trend</h3>
           </div>
+          {% if chart_has_month_data %}
           <button type="button" class="dashboard-chart-info-button" data-info-dialog="monthlyChartInfo" aria-haspopup="dialog" aria-label="More information about the reservation trend" title="About this chart">
             <i class="bi bi-graph-up-arrow" aria-hidden="true"></i>
           </button>
+          {% endif %}
         </div>
         <div class="dashboard-chart-wrap">
           {% if chart_has_month_data %}
-            <canvas id="monthlyReservationsChart" role="img" aria-label="Line chart showing reservation totals by month"></canvas>
+            <canvas id="monthlyReservationsChart" role="img" aria-label="Line chart of monthly reservation counts for the current month and five prior calendar months"></canvas>
           {% else %}
             <p class="dashboard-chart-empty">No reservations recorded in the past six months.</p>
           {% endif %}
@@ -701,13 +710,15 @@
             <span class="section-eyebrow">ALL-TIME WORKFLOW</span>
             <h3 id="statusChartHeading">Reservation status</h3>
           </div>
+          {% if chart_has_status_data %}
           <button type="button" class="dashboard-chart-info-button" data-info-dialog="statusChartInfo" aria-haspopup="dialog" aria-label="More information about reservation status" title="About this chart">
             <i class="bi bi-pie-chart" aria-hidden="true"></i>
           </button>
+          {% endif %}
         </div>
         <div class="dashboard-chart-wrap dashboard-chart-wrap-compact">
           {% if chart_has_status_data %}
-            <canvas id="reservationStatusChart" role="img" aria-label="Doughnut chart showing reservation totals by status"></canvas>
+            <canvas id="reservationStatusChart" role="img" aria-label="Doughnut chart of all-time reservation counts by workflow status"></canvas>
           {% else %}
             <p class="dashboard-chart-empty">No reservation status data is available yet.</p>
           {% endif %}
@@ -721,13 +732,15 @@
             <span class="section-eyebrow">LAST SIX MONTHS</span>
             <h3 id="facilityChartHeading">Most requested facilities</h3>
           </div>
+          {% if chart_has_facility_data %}
           <button type="button" class="dashboard-chart-info-button" data-info-dialog="facilityChartInfo" aria-haspopup="dialog" aria-label="More information about requested facilities" title="About this chart">
             <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
           </button>
+          {% endif %}
         </div>
         <div class="dashboard-chart-wrap dashboard-chart-wrap-facilities">
           {% if chart_has_facility_data %}
-            <canvas id="facilityDemandChart" role="img" aria-label="Bar chart showing the five most requested facilities"></canvas>
+            <canvas id="facilityDemandChart" role="img" aria-label="Bar chart of reservation counts for up to five most requested facilities in the current and five preceding calendar months"></canvas>
           {% else %}
             <p class="dashboard-chart-empty">No facility demand data is available for this period.</p>
           {% endif %}
@@ -830,19 +843,33 @@
     </div>
     <div class="p-4">
       <div class="row g-2 mb-3 small">
-        <div class="col-6 col-md-3"><div class="text-muted">30-day forecast</div><strong>{{ demand_forecast_data.forecast_30_day|default:"n/a" }}</strong></div>
-        <div class="col-6 col-md-3"><div class="text-muted">90-day forecast</div><strong>{{ demand_forecast_data.forecast_90_day|default:"n/a" }}</strong></div>
+        <div class="col-6 col-md-3"><div class="text-muted">30-day forecast</div><strong>{% if demand_forecast_data.forecast_30_day != None %}{{ demand_forecast_data.forecast_30_day }}{% else %}n/a{% endif %}</strong><small class="d-block text-muted">Confirmed reservations · exact 30-day total</small></div>
+        <div class="col-6 col-md-3"><div class="text-muted">90-day forecast</div><strong>{% if demand_forecast_data.forecast_90_day != None %}{{ demand_forecast_data.forecast_90_day }}{% else %}n/a{% endif %}</strong><small class="d-block text-muted">Confirmed reservations · exact 90-day total</small></div>
         <div class="col-6 col-md-3"><div class="text-muted">Direction</div><strong>{{ demand_forecast_data.direction|default:"n/a" }}</strong> <span class="text-muted">({{ demand_forecast_data.selected_model }})</span></div>
         <div class="col-6 col-md-3"><div class="text-muted">Holdout MAE</div><strong>{{ demand_forecast_data.mae|default:"n/a" }}</strong> vs mean {{ demand_forecast_data.baseline_mae|default:"n/a" }}</div>
       </div>
-      <p class="small text-muted mb-3">{{ demand_forecast_data.reliability_reason }} In-sample R² {{ demand_forecast_data.r_squared_in_sample|default:"n/a" }} is goodness-of-fit, not confidence. {{ demand_forecast_data.method }}</p>
-      <canvas id="homeDemandForecastChart" height="80"></canvas>
+      <p class="small text-muted mb-2">
+        Forecast input is {{ demand_forecast_data.synthetic_count }} synthetic and {{ demand_forecast_data.operational_count }} operational confirmed reservations (Approved + Completed).
+        {% if demand_forecast_data.is_mixed %}This mixed series is not actual DSSC historical behavior; the synthetic portion must not be interpreted as observed campus demand.{% elif demand_forecast_data.synthetic_count %}Synthetic patterns are not actual DSSC historical behavior.{% else %}This forecast uses operational reservation records only.{% endif %}
+      </p>
+      <p class="small text-muted mb-2">{{ demand_forecast_data.reliability_reason }} In-sample R² {{ demand_forecast_data.r_squared_in_sample|default:"n/a" }} is goodness-of-fit, not confidence. {{ demand_forecast_data.method }}</p>
+      <p class="small text-muted mb-2">{% if demand_forecast_data.forecast_data and demand_forecast_data.forecast_data.0.upper != None %}Chart band is ±1.96 × holdout residual SD.{% else %}No forecast interval is shown because holdout residuals are insufficient.{% endif %}</p>
+      <p class="small text-muted mb-3">
+        {% if demand_forecast_data.comparison_30_day %}30-day projection {{ demand_forecast_data.comparison_30_day.projected_count }} vs prior 30 days {{ demand_forecast_data.comparison_30_day.historical_count }}{% if demand_forecast_data.comparison_30_day.change_percent != None %} ({{ demand_forecast_data.comparison_30_day.change_percent }}%){% endif %}.{% else %}30-day historical comparison unavailable (insufficient coverage).{% endif %}
+        {% if demand_forecast_data.comparison_90_day %}90-day projection {{ demand_forecast_data.comparison_90_day.projected_count }} vs prior 90 days {{ demand_forecast_data.comparison_90_day.historical_count }}{% if demand_forecast_data.comparison_90_day.change_percent != None %} ({{ demand_forecast_data.comparison_90_day.change_percent }}%){% endif %}.{% else %}90-day historical comparison unavailable (insufficient coverage).{% endif %}
+        Forecast totals weight partial 7-day periods by covered days.
+      </p>
+      {% if demand_forecast_data.historical_data or demand_forecast_data.forecast_data %}
+      <canvas id="homeDemandForecastChart" height="80" role="img" aria-label="Confirmed reservation counts by historical and forecast 7-day period"></canvas>
+      {% else %}
+      <p class="small text-muted mb-0" role="status">Forecast chart unavailable: there is not enough confirmed reservation history to chart.</p>
+      {% endif %}
     </div>
   </div>
 </section>
 {% endif %}
 
-{% if home_recommendations %}
+{% if home_recommendations or home_prescriptive_message %}
 <section class="mb-4" aria-labelledby="homeRecommendationsHeading">
   <div class="cfrms-card">
     <div class="card-header-bar">
@@ -852,30 +879,38 @@
       </span>
     </div>
     <div class="p-4">
+      <p class="text-muted small">{{ home_prescriptive_message }}</p>
+      {% if home_prescriptive_source_note %}
+      <p class="text-muted small">{{ home_prescriptive_source_note }}</p>
+      {% endif %}
+      {% if home_recommendations %}
       <div class="row g-3">
         {% for rec in home_recommendations %}
         <div class="col-12 col-md-6">
           <div class="cfrms-card p-3 h-100">
             <div class="d-flex align-items-start gap-3">
-              <span class="dashboard-metric-icon {% if rec.priority == 'high' %}metric-red{% elif rec.priority == 'medium' %}metric-amber{% else %}metric-blue{% endif %} flex-shrink-0" style="width:36px;height:36px;font-size:1rem;">
-                <i class="bi {% if rec.priority == 'high' %}bi-exclamation-triangle-fill{% elif rec.priority == 'medium' %}bi-info-circle-fill{% else %}bi-lightbulb-fill{% endif %}"></i>
+              <span class="dashboard-metric-icon {% if rec.priority == 'HIGH' %}metric-red{% elif rec.priority == 'MEDIUM' %}metric-amber{% else %}metric-blue{% endif %} flex-shrink-0" style="width:36px;height:36px;font-size:1rem;">
+                <i class="bi {% if rec.priority == 'HIGH' %}bi-exclamation-triangle-fill{% elif rec.priority == 'MEDIUM' %}bi-info-circle-fill{% else %}bi-lightbulb-fill{% endif %}"></i>
               </span>
               <div class="flex-grow-1">
                 <div class="d-flex align-items-center gap-2 mb-1">
                   <span class="fw-semibold" style="font-size:.9rem;">{{ rec.title }}</span>
-                  <span class="badge {% if rec.priority == 'high' %}bg-danger{% elif rec.priority == 'medium' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}" style="font-size:.7rem;">{{ rec.priority|upper }}</span>
+                  <span class="badge {% if rec.priority == 'HIGH' %}bg-danger{% elif rec.priority == 'MEDIUM' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}" style="font-size:.7rem;">{{ rec.priority|upper }}</span>
                 </div>
-                <p class="text-muted mb-1" style="font-size:.82rem;">{{ rec.description }}</p>
+                <small class="d-block mb-1"><strong>Target:</strong> {{ rec.target }}</small>
+                <p class="text-muted mb-1" style="font-size:.82rem;">{{ rec.explanation }}</p>
                 {% if rec.evidence %}<small class="d-block mb-1"><strong>Evidence:</strong> {{ rec.evidence }}</small>{% endif %}
                 {% if rec.action %}
                 <small class="text-muted d-block"><i class="bi bi-arrow-right me-1"></i>{{ rec.action }}</small>
                 {% endif %}
+                {% if rec.impact %}<small class="text-muted d-block mt-1"><strong>Potential impact:</strong> {{ rec.impact }}</small>{% endif %}
               </div>
             </div>
           </div>
         </div>
         {% endfor %}
       </div>
+      {% endif %}
     </div>
   </div>
 </section>
@@ -1184,7 +1219,17 @@ document.addEventListener('DOMContentLoaded', function () {
         values: statuses.map(function (item) { return item.total; }),
         dataset: {
           label: 'Reservations',
-          backgroundColor: ['#e6a23c', '#35a873', '#df5b61', '#8793a2', '#5577aa'],
+          backgroundColor: statuses.map(function(item) {
+            return {
+              Pending: '#e6a23c',
+              Approved: '#35a873',
+              Completed: '#5577aa',
+              Rejected: '#df5b61',
+              Declined: '#df5b61',
+              Appeal: '#8a65b5',
+              Cancelled: '#8793a2'
+            }[item.label] || '#8793a2';
+          }),
           borderColor: 'transparent',
           hoverOffset: 5
         }
@@ -1220,8 +1265,24 @@ document.addEventListener('DOMContentLoaded', function () {
     };
     if (config.type === 'line') {
       options.scales = {
-        x: { grid: { display: false }, ticks: { color: tickColor } },
-        y: { beginAtZero: true, ticks: { precision: 0, color: tickColor }, grid: { color: gridColor } }
+        x: {
+          grid: { display: false },
+          ticks: { color: tickColor },
+          title: { display: true, text: 'Calendar month', color: tickColor }
+        },
+        y: {
+          beginAtZero: true,
+          ticks: { precision: 0, color: tickColor },
+          grid: { color: gridColor },
+          title: { display: true, text: 'Reservation count', color: tickColor }
+        }
+      };
+      options.plugins.tooltip = {
+        callbacks: {
+          label: function(context) {
+            return (context.dataset.label || 'Reservations') + ': ' + context.parsed.y + ' reservations';
+          }
+        }
       };
     } else if (config.type === 'doughnut') {
       options.cutout = '55%';
@@ -1229,11 +1290,34 @@ document.addEventListener('DOMContentLoaded', function () {
         position: 'bottom',
         labels: { usePointStyle: true, padding: 14, color: tickColor }
       };
+      options.plugins.tooltip = {
+        callbacks: {
+          label: function(context) {
+            var count = Number(context.parsed) || 0;
+            var total = context.dataset.data.reduce(function(sum, value) { return sum + value; }, 0);
+            var share = total ? (count / total * 100).toFixed(1) : '0.0';
+            return context.label + ': ' + count + ' reservations (' + share + '%)';
+          }
+        }
+      };
     } else {
       options.indexAxis = 'y';
       options.scales = {
-        x: { beginAtZero: true, grace: '18%', ticks: { precision: 0, color: tickColor }, grid: { color: gridColor } },
+        x: {
+          beginAtZero: true,
+          grace: '18%',
+          ticks: { precision: 0, color: tickColor },
+          grid: { color: gridColor },
+          title: { display: true, text: 'Reservation count', color: tickColor }
+        },
         y: { grid: { display: false }, ticks: { color: tickColor } }
+      };
+      options.plugins.tooltip = {
+        callbacks: {
+          label: function(context) {
+            return context.parsed.x + ' reservations';
+          }
+        }
       };
     }
 
@@ -1265,10 +1349,28 @@ document.addEventListener('DOMContentLoaded', function () {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: function(context) {
+                return (context.dataset.label || 'Reservations') + ': ' + context.parsed.y + ' reservations';
+              }
+            }
+          }
+        },
         scales: {
-          x: { grid: { display: false }, ticks: { color: tickColor } },
-          y: { beginAtZero: true, ticks: { precision: 0, color: tickColor }, grid: { color: gridColor } }
+          x: {
+            grid: { display: false },
+            ticks: { color: tickColor },
+            title: { display: true, text: 'Calendar month', color: tickColor }
+          },
+          y: {
+            beginAtZero: true,
+            ticks: { precision: 0, color: tickColor },
+            grid: { color: gridColor },
+            title: { display: true, text: 'Reservation count', color: tickColor }
+          }
         }
       }
     });
@@ -1282,7 +1384,17 @@ document.addEventListener('DOMContentLoaded', function () {
         labels: statuses.map(function (item) { return item.label; }),
         datasets: [{
           data: statuses.map(function (item) { return item.total; }),
-          backgroundColor: ['#e6a23c', '#35a873', '#df5b61', '#8793a2'],
+          backgroundColor: statuses.map(function(item) {
+            return {
+              Pending: '#e6a23c',
+              Approved: '#35a873',
+              Completed: '#5577aa',
+              Rejected: '#df5b61',
+              Declined: '#df5b61',
+              Appeal: '#8a65b5',
+              Cancelled: '#8793a2'
+            }[item.label] || '#8793a2';
+          }),
           borderColor: 'transparent',
           hoverOffset: 5
         }]
@@ -1292,7 +1404,17 @@ document.addEventListener('DOMContentLoaded', function () {
         maintainAspectRatio: false,
         cutout: '65%',
         plugins: {
-          legend: { position: 'bottom', labels: { usePointStyle: true, padding: 18, color: tickColor } }
+          legend: { position: 'bottom', labels: { usePointStyle: true, padding: 18, color: tickColor } },
+          tooltip: {
+            callbacks: {
+              label: function(context) {
+                var count = Number(context.parsed) || 0;
+                var total = context.dataset.data.reduce(function(sum, value) { return sum + value; }, 0);
+                var share = total ? (count / total * 100).toFixed(1) : '0.0';
+                return context.label + ': ' + count + ' reservations (' + share + '%)';
+              }
+            }
+          }
         }
       }
     });
@@ -1316,9 +1438,24 @@ document.addEventListener('DOMContentLoaded', function () {
         indexAxis: 'y',
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: function(context) {
+                return context.parsed.x + ' reservations';
+              }
+            }
+          }
+        },
         scales: {
-          x: { beginAtZero: true, grace: '15%', ticks: { precision: 0, color: tickColor }, grid: { color: gridColor } },
+          x: {
+            beginAtZero: true,
+            grace: '15%',
+            ticks: { precision: 0, color: tickColor },
+            grid: { color: gridColor },
+            title: { display: true, text: 'Reservation count', color: tickColor }
+          },
           y: { grid: { display: false }, ticks: { color: tickColor } }
         }
       }
@@ -1328,16 +1465,16 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 {% endif %}
 {% if demand_forecast_data and user.is_reservation_reviewer %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
   var ctx = document.getElementById('homeDemandForecastChart');
-  if (!ctx) return;
-  var historicalData = {{ demand_forecast_data.historical_data|safe }};
-  var forecastData = {{ demand_forecast_data.forecast_data|safe }};
+  if (!ctx || !window.Chart) return;
+  var forecastPayload = JSON.parse(document.getElementById('demand-forecast-data').textContent);
+  var historicalData = forecastPayload.historical_data;
+  var forecastData = forecastPayload.forecast_data;
   var labels = [];
-  historicalData.forEach(function(item) { labels.push(item.month); });
-  forecastData.forEach(function(item) { labels.push(item.month); });
+  historicalData.forEach(function(item) { labels.push(item.label); });
+  forecastData.forEach(function(item) { labels.push(item.label); });
   new Chart(ctx, {
     type: 'line',
     data: {
@@ -1361,11 +1498,29 @@ document.addEventListener('DOMContentLoaded', function() {
           backgroundColor: 'rgba(40,167,69,0.07)',
           borderWidth: 2,
           borderDash: [5, 5],
-          fill: true,
+          fill: false,
           tension: 0.3,
           pointRadius: 4,
-          pointBackgroundColor: '#28a745',
+          pointBackgroundColor: '#28a745'
         }
+        {% if demand_forecast_data.forecast_data and demand_forecast_data.forecast_data.0.upper != None %},
+        {
+          label: 'Holdout residual band upper',
+          data: Array(historicalData.length).fill(null).concat(forecastData.map(function(item) { return item.upper; })),
+          borderColor: 'rgba(40,167,69,0.3)',
+          pointRadius: 0,
+          fill: false,
+          tension: 0.3
+        },
+        {
+          label: 'Holdout residual band lower',
+          data: Array(historicalData.length).fill(null).concat(forecastData.map(function(item) { return item.lower; })),
+          borderColor: 'rgba(40,167,69,0.3)',
+          pointRadius: 0,
+          fill: '-1',
+          tension: 0.3
+        }
+        {% endif %}
       ]
     },
     options: {
@@ -1376,14 +1531,24 @@ document.addEventListener('DOMContentLoaded', function() {
         tooltip: {
           callbacks: {
             label: function(ctx) {
-              return (ctx.dataset.label || '') + ': ' + (ctx.parsed.y !== null ? Math.round(ctx.parsed.y) + ' reservations' : 'N/A');
+              return (ctx.dataset.label || '') + ': ' + (ctx.parsed.y !== null ? ctx.parsed.y.toFixed(1) + ' confirmed reservations / 7-day period' : 'N/A');
             }
           }
         }
       },
       scales: {
-        y: { beginAtZero: true, title: { display: true, text: 'Reservation Count' } },
-        x: { title: { display: true, text: 'Month' } }
+        y: { beginAtZero: true, title: { display: true, text: 'Confirmed reservations / 7-day period' } },
+        x: {
+          title: { display: true, text: '7-day period start date' },
+          ticks: {
+            autoSkip: true,
+            maxTicksLimit: 8,
+            callback: function(value) {
+              var label = this.getLabelForValue(value);
+              return typeof label === 'string' ? label.slice(0, 10) : label;
+            }
+          }
+        }
       }
     }
   });

@@ -21,36 +21,18 @@ import time
 from unittest.mock import patch, MagicMock
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from django.core.cache import cache
 
 from facilities.models import Facility, FacilityType
 from reservations.models import Reservation
 from analytics.services import PrescriptiveAnalytics, PredictiveAnalytics
+from analytics.dashboard import _build_prescriptive_analytics
 
 User = get_user_model()
 
 
-@override_settings(
-    DATABASES={
-        'default': {
-            'ENGINE': 'django.db.backends.mysql',
-            'NAME': 'test_dssc_cfrms_db',
-            'USER': 'root',
-            'PASSWORD': '',
-            'HOST': '127.0.0.1',
-            'PORT': '3306',
-            'OPTIONS': {
-                'charset': 'utf8mb4',
-                'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
-            },
-            'TEST': {
-                'NAME': 'test_dssc_cfrms_db',
-            },
-        },
-    }
-)
 class PrescriptiveAnalyticsTestCase(TestCase):
     """Test suite for PrescriptiveAnalytics service."""
     
@@ -236,13 +218,12 @@ class PrescriptiveAnalyticsTestCase(TestCase):
         self.assertIsInstance(result['recommendations'], list)
         self.assertIsInstance(result['recommendation_count'], int)
     
-    def test_generate_recommendations_returns_4_to_6(self):
-        """Recommendations returns 4-6 items (or at least 3 with default)."""
+    def test_generate_recommendations_returns_triggered_items(self):
+        """Populated fixture data produces recommendations without requiring filler."""
         result = PrescriptiveAnalytics.generate_recommendations()
         count = len(result['recommendations'])
         
-        # Should have at least 3-4 (4-6 with realistic data, 3 with minimal)
-        self.assertGreaterEqual(count, 3, "Should have at least 3 recommendations")
+        self.assertGreater(count, 0, "Should include at least one triggered recommendation")
         self.assertLessEqual(count, 6, "Should have at most 6 recommendations")
         self.assertEqual(result['recommendation_count'], count)
     
@@ -584,3 +565,221 @@ class PrescriptiveAnalyticsTestCase(TestCase):
             dt.fromisoformat(timestamp.replace('Z', '+00:00'))
         except ValueError:
             self.fail(f"Timestamp '{timestamp}' is not valid ISO format")
+
+
+class DashboardPrescriptiveAnalyticsTests(SimpleTestCase):
+    """Test evidence-driven recommendations shown on staff dashboards."""
+
+    def setUp(self):
+        self.descriptive = {
+            'total_reservations': 30,
+            'synthetic_count': 10,
+            'operational_count': 20,
+            'is_mixed': True,
+            'pending_count': 0,
+            'appeal_count': 0,
+            'most_requested_facilities': [{
+                'facility_name': 'Main Lab',
+                'reservation_count': 24,
+                'share_percent': 80.0,
+            }],
+            'facility_utilization': [
+                {
+                    'facility_name': 'Main Lab',
+                    'scheduled_hour_utilization_percent': 35.0,
+                    'confirmed_hours': 385.0,
+                    'available_hours': 1100.0,
+                    'confirmed_reservation_count': 20,
+                },
+                {
+                    'facility_name': 'Lecture Room',
+                    'scheduled_hour_utilization_percent': 5.0,
+                    'confirmed_hours': 55.0,
+                    'available_hours': 1100.0,
+                    'confirmed_reservation_count': 4,
+                },
+            ],
+            'weekday_names': ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+            'quiet_weekday': 5,
+            'quiet_hour': 8,
+        }
+        self.diagnostic = {
+            'concentration': {'label': 'Concentrated'},
+            'pending': {
+                'stale_7_days': 0,
+                'upcoming': 0,
+                'past_due': 0,
+                'mean_age_days': None,
+            },
+            'rejection_by_facility': [],
+            'rejection_by_lead': [],
+            'cancellation_by_facility': [],
+            'maintenance': {
+                'available': True,
+                'scheduled_total': 0,
+                'scheduled_on_peak_weekday': 0,
+                'peak_hour_overlaps': 0,
+            },
+            'peak': {'weekday': 'Friday', 'hour': '10:00'},
+        }
+        self.predictive = {
+            'comparison_30_day': None,
+            'comparison_90_day': None,
+            'forecast_30_day': None,
+            'forecast_90_day': None,
+            'direction': 'Stable',
+            'reliability': 'Low',
+            'selected_model': 'historical_mean',
+            'mae': None,
+            'baseline_mae': None,
+        }
+
+    def recommendations(self):
+        return _build_prescriptive_analytics(
+            self.descriptive, self.diagnostic, self.predictive
+        )
+
+    def test_priority_schema_and_facility_overflow_are_evidence_based(self):
+        result = self.recommendations()
+        recommendations = result['recommendations']
+        self.assertEqual(result['status'], 'recommendations')
+        self.assertEqual(
+            [rec['priority'] for rec in recommendations],
+            sorted(
+                [rec['priority'] for rec in recommendations],
+                key={'HIGH': 0, 'MEDIUM': 1, 'LOW': 2}.get,
+            ),
+        )
+        self.assertTrue(any('concentrated' in rec['issue'].lower() for rec in recommendations))
+        self.assertTrue(any('overflow' in rec['issue'].lower() for rec in recommendations))
+        for rec in recommendations:
+            for key in ('priority', 'title', 'issue', 'evidence', 'supporting_metric',
+                        'explanation', 'description', 'action', 'impact', 'target'):
+                self.assertTrue(rec[key], f'Missing populated recommendation field: {key}')
+            self.assertIn(rec['priority'], ('HIGH', 'MEDIUM', 'LOW'))
+        self.assertIn('synthetic and 20 operational', result['source_note'])
+        self.assertIn('not observed campus behavior', result['source_note'])
+
+    def test_backlog_rejection_cancellation_and_maintenance_triggers(self):
+        self.descriptive.update({'pending_count': 12, 'appeal_count': 2})
+        self.diagnostic['pending'].update({
+            'stale_7_days': 6,
+            'upcoming': 5,
+            'past_due': 2,
+            'mean_age_days': 11.5,
+        })
+        self.diagnostic['rejection_by_facility'] = [{
+            'key': 'Main Lab', 'count': 6, 'denominator': 12, 'rate_percent': 50.0,
+        }]
+        self.diagnostic['rejection_by_lead'] = [{
+            'key': '0-2 days', 'count': 4, 'denominator': 10, 'rate_percent': 40.0,
+        }]
+        self.diagnostic['cancellation_by_facility'] = [{
+            'key': 'Main Lab', 'count': 4, 'denominator': 12, 'rate_percent': 33.3,
+        }]
+        self.diagnostic['maintenance'].update({
+            'scheduled_total': 3,
+            'scheduled_on_peak_weekday': 2,
+            'peak_hour_overlaps': 1,
+        })
+        recs = self.recommendations()['recommendations']
+        titles = [rec['title'] for rec in recs]
+        self.assertTrue(any('Triage' in title for title in titles))
+        self.assertTrue(any('rejection rate' in title.lower() for title in titles))
+        self.assertTrue(any('cancellation rate' in title.lower() for title in titles))
+        self.assertIn('HIGH', [rec['priority'] for rec in recs])
+        self.assertEqual(
+            next(rec for rec in recs if 'Triage' in rec['title'])['priority'],
+            'HIGH',
+        )
+
+        self.descriptive.update({
+            'most_requested_facilities': [],
+            'pending_count': 0,
+            'appeal_count': 0,
+        })
+        self.diagnostic.update({
+            'rejection_by_facility': [],
+            'rejection_by_lead': [],
+            'cancellation_by_facility': [],
+            'pending': {
+                'stale_7_days': 0,
+                'upcoming': 0,
+                'past_due': 0,
+                'mean_age_days': None,
+            },
+        })
+        maintenance_recs = self.recommendations()['recommendations']
+        self.assertTrue(any('maintenance' in rec['title'].lower() for rec in maintenance_recs))
+
+    def test_forecast_guidance_respects_reliability_and_comparison(self):
+        self.predictive.update({
+            'comparison_30_day': {
+                'historical_count': 10,
+                'projected_count': 14.0,
+                'change_percent': 40.0,
+            },
+            'forecast_30_day': 14.0,
+        })
+        low_reliability = self.recommendations()['recommendations']
+        forecast_rec = next(rec for rec in low_reliability if 'projected demand' in rec['title'])
+        self.assertEqual(forecast_rec['priority'], 'LOW')
+        self.assertIn('do not commit resources', forecast_rec['action'])
+
+        self.predictive['reliability'] = 'High'
+        high_reliability = self.recommendations()['recommendations']
+        forecast_rec = next(rec for rec in high_reliability if 'projected demand' in rec['title'])
+        self.assertEqual(forecast_rec['priority'], 'MEDIUM')
+        self.assertIn('10', forecast_rec['evidence'])
+        self.assertIn('14.0', forecast_rec['evidence'])
+
+    def test_unreliable_forecast_without_projection_does_not_trigger(self):
+        self.predictive['direction'] = 'Increasing'
+        self.predictive['forecast_30_day'] = None
+        recs = self.recommendations()['recommendations']
+        self.assertFalse(any('projected demand' in rec['title'] for rec in recs))
+
+    def test_healthy_metrics_and_missing_maintenance_table_do_not_alarm(self):
+        self.descriptive.update({
+            'most_requested_facilities': [{
+                'facility_name': 'Main Lab',
+                'reservation_count': 8,
+                'share_percent': 26.7,
+            }],
+            'facility_utilization': [
+                dict(self.descriptive['facility_utilization'][0], scheduled_hour_utilization_percent=12.0),
+                dict(self.descriptive['facility_utilization'][1], scheduled_hour_utilization_percent=12.0),
+            ],
+        })
+        self.diagnostic['concentration'] = {'label': 'Dispersed'}
+        self.diagnostic['maintenance'].update({
+            'available': False,
+            'scheduled_total': 0,
+            'scheduled_on_peak_weekday': 0,
+            'peak_hour_overlaps': 0,
+        })
+        self.predictive['direction'] = 'Stable'
+        result = self.recommendations()
+        self.assertEqual(result['recommendations'], [])
+        self.assertEqual(result['status'], 'no_triggered_rules')
+
+    def test_empty_and_sparse_history_return_honest_fallbacks(self):
+        self.descriptive.update({
+            'total_reservations': 0,
+            'synthetic_count': 0,
+            'operational_count': 0,
+            'is_mixed': False,
+        })
+        empty_result = self.recommendations()
+        self.assertEqual(empty_result['status'], 'no_data')
+        self.assertEqual(empty_result['recommendations'], [])
+
+        self.descriptive.update({
+            'total_reservations': 3,
+            'synthetic_count': 0,
+            'operational_count': 3,
+        })
+        sparse_result = self.recommendations()
+        self.assertEqual(sparse_result['status'], 'insufficient_data')
+        self.assertEqual(sparse_result['recommendations'], [])
+        self.assertIn('at least 10', sparse_result['message'])
