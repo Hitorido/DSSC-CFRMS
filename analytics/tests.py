@@ -17,29 +17,24 @@ Tests verify:
 - Database routing: queries MUST use 'analytics' alias, NEVER 'default'
 - Safe fail-fast: RuntimeError if 'analytics' alias unavailable
 
-TEST ISOLATION & HARDENING:
-✓ Tests create ISOLATED test data in dedicated test 'analytics' database only
-✓ Tests DO NOT use live Aiven analytics database
-✓ Tests DO NOT use operational 'default' database  
-✓ Tests DO NOT modify live data
-✓ Each test is independent with setUp() that creates synthetic test records
-✓ Database configuration enforced via @override_settings
-✓ Tests are safe to run locally and in CI/CD environments
-✓ Booking intensity metric clearly documented (NOT occupancy)
-✓ Approval rate metrics clearly distinguished from total count
+TEST ISOLATION:
+✓ Run with config.settings_test_sqlite to use isolated in-memory SQLite databases
+✓ Service queries are routed to the test 'default' database by the test fixture
+✓ Tests do not connect to production databases or modify live data
+✓ Each test creates its own synthetic fixtures
+✓ Booking intensity is clearly distinguished from occupancy
+✓ Approval rates are clearly distinguished from total count
 
 Database Configuration:
-- Both 'default' and 'analytics' configured for routing tests
-- Analytics service queries 'analytics' alias EXCLUSIVELY
-- If 'analytics' unavailable at runtime, RuntimeError raised (safe fail-fast)
-- Never falls back to operational database
+- The caller-provided test settings control database configuration
+- Analytics database routing is mocked to 'default' for these unit tests
 """
 
 import datetime
 import json
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.utils import timezone
 
 from facilities.models import Facility, FacilityType
@@ -49,36 +44,13 @@ from analytics import services
 User = get_user_model()
 
 
-@override_settings(
-    DATABASES={
-        'default': {
-            'ENGINE': 'django.db.backends.mysql',
-            'NAME': 'test_dssc_cfrms_db',
-            'USER': 'root',
-            'PASSWORD': '',
-            'HOST': '127.0.0.1',
-            'PORT': '3306',
-            'OPTIONS': {
-                'charset': 'utf8mb4',
-                'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
-            },
-            'TEST': {
-                'NAME': 'test_dssc_cfrms_db',
-            },
-        },
-    }
-)
 class AnalyticsServicesTestCase(TestCase):
     """
     Hardened test suite for analytics.services query functions - Phase 6.5.1.
     
     DATABASE CONFIGURATION:
-    Tests run against ISOLATED test 'default' database ONLY.
-    The analytics alias is NOT defined in test settings.
-    
-    Tests mock _get_analytics_db() to return 'default' to verify routing logic
-    without requiring a real analytics database. Real analytics database testing
-    (against Aiven) is done separately in backtesting, not unit tests.
+    Tests mock _get_analytics_db() to return 'default' and should run with
+    config.settings_test_sqlite to use isolated in-memory SQLite databases.
     
     Test Data (created in 'default' database with is_synthetic=True):
     - 2 test facilities with different capacities (50 and 30)

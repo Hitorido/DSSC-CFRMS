@@ -42,8 +42,11 @@ class AnalyticsCacheTestCase(TestCase):
         """Create test data and clear cache before each test."""
         cache.clear()
         
-        # Patch _get_analytics_db to return 'default'
-        self.mock_get_db = patch('analytics.services._get_analytics_db', return_value='default')
+        # Keep PredictiveAnalytics queries on the same isolated test database.
+        self.mock_get_db = patch(
+            'analytics.services.PredictiveAnalytics._get_analytics_db',
+            return_value='default',
+        )
         self.mock_get_db.start()
         
         # Create test facility
@@ -121,23 +124,13 @@ class AnalyticsCacheTestCase(TestCase):
 
     def test_peak_hours_cache_hit(self):
         """Peak hours computation is cached after first call."""
-        with patch('analytics.services.PredictiveAnalytics.compute_peak_hours') as mock:
-            mock_result = {
-                'peak_hours': [{'hour': 14, 'count': 100}],
-                'all_hours': {}
-            }
-            mock.return_value = mock_result
-            
-            # First call - should hit the mock
+        with self.assertNumQueries(1):
             result1 = PredictiveAnalytics.compute_peak_hours()
-            self.assertEqual(mock.call_count, 1)
-            self.assertEqual(result1, mock_result)
-            
-            # Second call - should hit cache
+
+        with self.assertNumQueries(0):
             result2 = PredictiveAnalytics.compute_peak_hours()
-            # Mock should not be called again due to caching
-            self.assertEqual(mock.call_count, 1)
-            self.assertEqual(result2, mock_result)
+
+        self.assertEqual(result2, result1)
 
     # ========================================================================
     # CACHE INVALIDATION ON STATUS CHANGE TESTS

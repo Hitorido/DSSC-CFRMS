@@ -12,7 +12,7 @@ Coverage:
 - Authentication and authorization on endpoint
 
 ISOLATION: ForecastingLogicTestCase uses NO database (all mocked).
-ForecastingEndpointTestCase requires database but is isolated via override_settings.
+ForecastingEndpointTestCase uses the test settings supplied to Django's test runner.
 """
 
 import datetime
@@ -20,7 +20,7 @@ import json
 from unittest.mock import patch, MagicMock
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, Client, override_settings
+from django.test import TestCase, Client
 from django.urls import reverse
 from django.utils import timezone
 
@@ -337,37 +337,18 @@ class ForecastingLogicTestCase(TestCase):
             forecasting._get_historical_weekly_demand()
 
 
-@override_settings(
-    DATABASES={
-        'default': {
-            'ENGINE': 'django.db.backends.mysql',
-            'NAME': 'test_dssc_cfrms_db',
-            'USER': 'root',
-            'PASSWORD': '',
-            'HOST': '127.0.0.1',
-            'PORT': '3306',
-            'OPTIONS': {
-                'charset': 'utf8mb4',
-                'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
-            },
-            'TEST': {
-                'NAME': 'test_dssc_cfrms_db',
-            },
-        },
-    }
-)
 class ForecastingEndpointTestCase(TestCase):
     """
     Test suite for demand forecast JSON endpoint.
     
     DATABASE ISOLATION:
-    - Uses only 'default' database (no analytics alias in test DB config)
+    - Uses isolated test databases from the caller-provided settings
     - Endpoint calls are mocked to avoid analytics DB queries
     - No live database writes
     - All read-only operation verification
     """
     
-    databases = {'default'}
+    databases = {'default', 'analytics'}
 
     def setUp(self):
         """Create test users and client."""

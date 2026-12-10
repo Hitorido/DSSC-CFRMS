@@ -294,7 +294,7 @@ class Reservation(models.Model):
         """
         self.full_clean()
         
-        # Invalidate analytics cache if status changes
+        # Invalidate analytics cache after new or status-changed reservations.
         old_status = None
         if self.pk:
             try:
@@ -302,12 +302,11 @@ class Reservation(models.Model):
                 old_status = old_instance.status
             except type(self).DoesNotExist:
                 pass
-        
-        # Status changed from old to new
-        if old_status and old_status != self.status:
-            self._invalidate_analytics_cache()
-        
+
+        should_invalidate_cache = old_status is None or old_status != self.status
         super().save(*args, **kwargs)
+        if should_invalidate_cache:
+            self._invalidate_analytics_cache()
     
     def _invalidate_analytics_cache(self):
         """

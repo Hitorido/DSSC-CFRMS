@@ -1,4 +1,5 @@
 import calendar
+import logging
 from datetime import date, datetime as dt, timedelta, time
 from collections import Counter, defaultdict
 
@@ -18,6 +19,8 @@ from reservations.models import Reservation
 from .forms import ProfileForm, RegisterForm
 from .decorators import admin_required
 from .models import User
+
+logger = logging.getLogger(__name__)
 
 
 @login_required
@@ -193,6 +196,10 @@ def home_view(request):
         'home_analytics_kpis': None,
         'demand_forecast_data': None,
         'home_recommendations': [],
+        'home_analytics_error': '',
+        'home_prescriptive_status': None,
+        'home_prescriptive_message': '',
+        'home_prescriptive_source_note': '',
         'dashboard_calendar_month': calendar_month_start.strftime('%B %Y'),
         'dashboard_calendar_previous_month': calendar_previous_month,
         'dashboard_calendar_next_month': calendar_next_month,
@@ -295,15 +302,31 @@ def home_view(request):
                 'wape': pred['wape'],
                 'baseline_mae': pred['baseline_mae'],
                 'r_squared_in_sample': pred['r_squared_in_sample'],
+                'comparison_30_day': pred['comparison_30_day'],
+                'comparison_90_day': pred['comparison_90_day'],
+                'synthetic_count': pred['synthetic_count'],
+                'operational_count': pred['operational_count'],
+                'is_mixed': pred['is_mixed'],
                 'forecast_30_day': pred['forecast_30_day'],
                 'forecast_90_day': pred['forecast_90_day'],
                 'direction': pred['direction'],
                 'confidence': None,
             }
-            context['home_recommendations'] = bundle['prescriptive']['recommendations']
+            prescriptive = bundle['prescriptive']
+            context['home_recommendations'] = prescriptive['recommendations']
+            context['home_prescriptive_status'] = prescriptive['status']
+            context['home_prescriptive_message'] = prescriptive['message']
+            context['home_prescriptive_source_note'] = prescriptive['source_note']
         except Exception:
+            logger.exception(
+                'Could not compute home dashboard analytics for user %s',
+                user.pk,
+            )
             context['demand_forecast_data'] = None
             context['home_recommendations'] = []
+            context['home_analytics_error'] = (
+                'Analytics are temporarily unavailable. Other dashboard features remain available.'
+            )
 
     if user.is_student_role:
         context.update({
@@ -785,21 +808,29 @@ def admin_dashboard_view(request):
     analytics_overview = None
     demand_forecast_data = None
     descriptive_analytics = None
+    diagnostic_analytics = None
     predictive_analytics = None
     system_calendar_weeks = None
     recommendations = []
+    prescriptive_status = 'unavailable'
+    prescriptive_message = 'Prescriptive analytics are currently unavailable.'
+    prescriptive_source_note = ''
     is_using_synthetic_data = False
     analytics_data_source = ''
     status_chart_json = '[]'
     monthly_chart_json = '[]'
     facility_chart_json = '[]'
     forecast_chart_json = '{}'
+    status_chart_has_data = False
+    monthly_chart_has_data = False
+    forecast_chart_has_data = False
     data_last_updated = timezone.now()
     calendar_month_start = timezone.localdate().replace(day=1)
 
     try:
         bundle = build_admin_analytics()
         descriptive_analytics = bundle['descriptive']
+        diagnostic_analytics = bundle.get('diagnostic')
         predictive_analytics = bundle['predictive']
         analytics_data_source = bundle['data_source']
         is_using_synthetic_data = bundle['synthetic_count'] > 0
@@ -815,8 +846,10 @@ def admin_dashboard_view(request):
             'completed_count': descriptive_analytics['completed_count'],
             'rejected_count': descriptive_analytics['rejected_count'],
             'cancelled_count': descriptive_analytics['cancelled_count'],
+            'appeal_count': descriptive_analytics.get('appeal_count', 0),
             'approval_rate_percent': descriptive_analytics['approval_rate_percent'],
             'rejection_rate_percent': descriptive_analytics['rejection_rate_percent'],
+            'cancellation_rate_percent': descriptive_analytics.get('cancellation_rate_percent', 0),
             'scheduled_hour_utilization_percent': descriptive_analytics['avg_scheduled_hour_utilization_percent'],
             'peak_facility': descriptive_analytics['peak_facility'],
             'peak_weekday': descriptive_analytics['peak_weekday'],
@@ -835,12 +868,30 @@ def admin_dashboard_view(request):
             'baseline_mae': predictive_analytics['baseline_mae'],
             'r_squared_in_sample': predictive_analytics['r_squared_in_sample'],
             'holdout_weeks': predictive_analytics['holdout_weeks'],
+            'comparison_30_day': predictive_analytics['comparison_30_day'],
+            'comparison_90_day': predictive_analytics['comparison_90_day'],
+            'synthetic_count': predictive_analytics['synthetic_count'],
+            'operational_count': predictive_analytics['operational_count'],
+            'is_mixed': predictive_analytics['is_mixed'],
             'forecast_30_day': predictive_analytics['forecast_30_day'],
             'forecast_90_day': predictive_analytics['forecast_90_day'],
             'direction': predictive_analytics['direction'],
             'confidence': None,
         }
-        recommendations = bundle['prescriptive']['recommendations']
+        prescriptive = bundle['prescriptive']
+        recommendations = prescriptive['recommendations']
+        prescriptive_status = prescriptive['status']
+        prescriptive_message = prescriptive['message']
+        prescriptive_source_note = prescriptive['source_note']
+        status_chart_has_data = any(
+            row['count'] for row in descriptive_analytics['status_distribution']
+        )
+        monthly_chart_has_data = any(
+            row['reservation_count'] for row in descriptive_analytics['monthly_volume']
+        )
+        forecast_chart_has_data = bool(
+            predictive_analytics['historical_data'] or predictive_analytics['forecast_data']
+        )
         status_chart_json = json.dumps(descriptive_analytics['status_distribution'])
         monthly_chart_json = json.dumps(descriptive_analytics['monthly_volume'])
         facility_chart_json = json.dumps(list(descriptive_analytics['facility_volume']))
@@ -935,16 +986,23 @@ def admin_dashboard_view(request):
         'is_using_synthetic_data': is_using_synthetic_data,
         'analytics_overview': analytics_overview,
         'descriptive_analytics': descriptive_analytics,
+        'diagnostic_analytics': diagnostic_analytics,
         'predictive_analytics': predictive_analytics,
         'demand_forecast_data': demand_forecast_data,
         'status_chart_json': status_chart_json,
         'monthly_chart_json': monthly_chart_json,
         'facility_chart_json': facility_chart_json,
         'forecast_chart_json': forecast_chart_json,
+        'status_chart_has_data': status_chart_has_data,
+        'monthly_chart_has_data': monthly_chart_has_data,
+        'forecast_chart_has_data': forecast_chart_has_data,
         'system_calendar_weeks': system_calendar_weeks,
         'system_calendar_month': calendar_month_start.strftime('%B %Y') if system_calendar_weeks else None,
         'system_calendar_weekdays': ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
         'recommendations': recommendations,
+        'prescriptive_status': prescriptive_status,
+        'prescriptive_message': prescriptive_message,
+        'prescriptive_source_note': prescriptive_source_note,
         'data_last_updated': data_last_updated,
         **pagination,
     }
