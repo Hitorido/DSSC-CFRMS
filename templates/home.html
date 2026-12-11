@@ -311,7 +311,12 @@
   </div>
   {% else %}
   <div class="upcoming-empty">
-    <span class="upcoming-empty-icon" aria-hidden="true"><i class="bi bi-calendar2-plus"></i></span>
+    <span class="upcoming-empty-icon" aria-hidden="true">
+      <picture class="upcoming-empty-calendar-media">
+        <source srcset="{% static 'images/calendarnew.png' %}" media="(prefers-reduced-motion: reduce)">
+        <img src="{% static 'images/calendarnew.gif' %}" alt="" decoding="async">
+      </picture>
+    </span>
     <div><strong>No upcoming reservations</strong><p class="mb-0">Your future bookings will appear here.</p></div>
     <a href="{% url 'reservations:create_reservation' %}" class="btn btn-cfrms-primary upcoming-empty-cta ms-auto">Book a facility</a>
   </div>
