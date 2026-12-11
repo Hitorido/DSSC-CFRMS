@@ -64,12 +64,19 @@
       }));
     }
 
-    // The server supplies today's date through the input's min attribute.
-    var today = parseDate(input.min) || new Date();
+    // Inputs with a min date (reservation booking) disallow earlier dates.
+    // Date filters have no min and can navigate into the past.
+    var today = new Date();
     today.setHours(12, 0, 0, 0);
-    var minimumValue = dateValue(today);
+    var minimumDate = parseDate(input.min);
+    if (minimumDate) minimumDate.setHours(12, 0, 0, 0);
+    var minimumValue = minimumDate ? dateValue(minimumDate) : null;
     var focusedDate;
     var visibleMonth;
+
+    function clampToMinimum(date) {
+      return minimumDate && date < minimumDate ? new Date(minimumDate) : date;
+    }
 
     async function render() {
       if (rendering) return;
@@ -81,7 +88,7 @@
         }
 
         heading.textContent = visibleMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-        previous.disabled = visibleMonth <= monthStart(today);
+        previous.disabled = !!minimumDate && visibleMonth <= monthStart(minimumDate);
         var firstDay = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1 - visibleMonth.getDay(), 12);
         var fragment = document.createDocumentFragment();
 
@@ -93,14 +100,14 @@
           button.className = 'reservation-date-day';
           button.textContent = date.getDate();
           button.dataset.calendarDate = value;
-          button.disabled = value < minimumValue;
+          button.disabled = !!minimumValue && value < minimumValue;
           button.tabIndex = value === dateValue(focusedDate) ? 0 : -1;
           button.setAttribute('aria-label', date.toLocaleDateString('en-US', {
             weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'
           }));
           button.setAttribute('aria-pressed', String(value === input.value));
           if (date.getMonth() !== visibleMonth.getMonth()) button.classList.add('is-outside-month');
-          if (value === minimumValue) {
+          if (value === dateValue(today)) {
             button.classList.add('is-today');
             button.setAttribute('aria-current', 'date');
           }
@@ -147,7 +154,7 @@
 
     function refresh() {
       var selected = parseDate(input.value);
-      focusedDate = selected && selected >= today ? selected : new Date(today);
+      focusedDate = clampToMinimum(selected || new Date(today));
       visibleMonth = monthStart(focusedDate);
       render();
     }
@@ -158,7 +165,7 @@
     }
 
     function moveFocus(date) {
-      focusedDate = date < today ? new Date(today) : date;
+      focusedDate = clampToMinimum(date);
       visibleMonth = monthStart(focusedDate);
       render();
       setTimeout(focusDay, 50);
@@ -173,7 +180,8 @@
 
     function changeMonth(offset) {
       visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + offset, 1, 12);
-      focusedDate = visibleMonth < today ? new Date(today) : new Date(visibleMonth);
+      visibleMonth = monthStart(clampToMinimum(visibleMonth));
+      focusedDate = clampToMinimum(new Date(visibleMonth));
       render();
     }
 
@@ -216,7 +224,7 @@
 
     refresh();
     input.hidden = true;
-    label.hidden = true;
+    if (label) label.hidden = true;
     root.hidden = false;
     return { refresh: refresh, focus: focusDay };
   };

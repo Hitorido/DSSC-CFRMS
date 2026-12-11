@@ -49,5 +49,22 @@
       <a href="{% url 'accounts:password_change' %}" class="btn btn-outline-primary"><i class="bi bi-key me-1"></i>Change password</a>
     </div>
   </section>
+
+  <section class="cfrms-card settings-card" aria-labelledby="recycleBinHeading">
+    <div class="settings-card-icon recycle-bin-icon"><i class="bi bi-trash3"></i></div>
+    <div class="settings-card-content">
+      <span class="section-eyebrow">NOTIFICATIONS</span>
+      <h2 id="recycleBinHeading">
+        Recycle bin
+          <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis align-middle"
+                id="settingsDeletedNotificationBadge"
+                {% if not deleted_notification_count %}hidden{% endif %}>{{ deleted_notification_count }}</span>
+      </h2>
+      <p>Restore notifications you removed, or permanently delete them.</p>
+      <a href="{% url 'notifications:recycle_bin' %}" class="btn btn-outline-primary">
+        <i class="bi bi-inbox me-1"></i>Open recycle bin
+      </a>
+    </div>
+  </section>
 </div>
 {% endblock %}

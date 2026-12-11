@@ -352,73 +352,7 @@
   {% endif %}
 
   {# ── Calendar Section ────────────────────────────────────────── #}
-  <details class="cfrms-card facility-calendar-card dashboard-month-calendar mb-4" aria-labelledby="dashboardCalendarHeading" open>
-    <summary class="card-header-bar dashboard-calendar-summary d-flex align-items-center justify-content-between gap-3">
-      <span id="dashboardCalendarHeading"><i class="bi bi-calendar3 me-2"></i>Monthly Reservation Calendar</span>
-      <span class="dashboard-calendar-summary-meta">
-        <span class="badge bg-light text-dark fw-normal">
-          {{ dashboard_calendar_reservation_count }} reservation{{ dashboard_calendar_reservation_count|pluralize }}
-        </span>
-        <i class="bi bi-chevron-down dashboard-calendar-toggle-icon" aria-hidden="true"></i>
-      </span>
-    </summary>
-    <div class="p-3 p-md-4">
-      <div class="facility-calendar-toolbar">
-        <a class="btn btn-outline-secondary btn-sm" href="?calendar_month={{ dashboard_calendar_previous_month }}" aria-label="Previous month">
-          <i class="bi bi-chevron-left" aria-hidden="true"></i><span class="d-none d-sm-inline ms-1">Previous</span>
-        </a>
-        <h2>{{ dashboard_calendar_month }}</h2>
-        <a class="btn btn-outline-secondary btn-sm" href="?calendar_month={{ dashboard_calendar_next_month }}" aria-label="Next month">
-          <span class="d-none d-sm-inline me-1">Next</span><i class="bi bi-chevron-right" aria-hidden="true"></i>
-        </a>
-      </div>
-
-      <div class="facility-calendar-legend" aria-label="Event status legend">
-        <span><i class="legend-dot legend-pending"></i>Pending</span>
-        <span><i class="legend-dot legend-approved"></i>Approved</span>
-        <span><i class="legend-dot legend-maintenance"></i>Maintenance</span>
-        <span><i class="legend-dot legend-completed"></i>Completed</span>
-      </div>
-
-      <p class="facility-calendar-note">
-        Showing reservations and maintenance for your assigned facilities. Select an event to view its details.
-      </p>
-
-      {% if not dashboard_calendar_reservation_count %}
-      <div class="alert alert-light border mb-3" role="status">No reservations are scheduled for {{ dashboard_calendar_month }}.</div>
-      {% endif %}
-
-      <div class="facility-calendar-scroll">
-        <div class="facility-calendar-grid" role="grid" aria-label="{{ dashboard_calendar_month }} reservations">
-          {% for weekday in dashboard_calendar_weekdays %}
-          <div class="facility-calendar-weekday" role="columnheader">{{ weekday }}</div>
-          {% endfor %}
-
-          {% for week in dashboard_calendar_weeks %}
-            {% for day in week %}
-            <div id="staff-calendar-day-{{ day.date|date:'Y-m-d' }}" class="facility-calendar-day{% if not day.in_month %} is-outside-month{% endif %}{% if day.is_today %} is-today{% endif %}{% if day.is_past %} is-past{% endif %}" role="gridcell"{% if day.is_past %} aria-disabled="true"{% endif %}>
-              <div class="facility-calendar-day-head">
-                <time datetime="{{ day.date|date:'Y-m-d' }}">{{ day.date.day }}</time>
-                {% if day.in_month and day.is_past %}<span class="facility-availability is-past">Past date</span>{% endif %}
-              </div>
-              {% if day.in_month %}
-              <div class="facility-calendar-events">
-                {% for event in day.events %}
-                <div class="facility-calendar-event event-{{ event.status_class }}" title="{{ event.facility_name }} &middot; {{ event.start_time|time:'H:i' }}&ndash;{{ event.end_time|time:'H:i' }} &middot; {{ event.label }}">
-                  <strong>{{ event.start_time|time:'H:i' }}&ndash;{{ event.end_time|time:'H:i' }}</strong>
-                  <span>{{ event.facility_name|truncatechars:24 }}</span>
-                  <span>{{ event.label }}</span>
-                </div>
-                {% endfor %}
-              </div>
-              {% endif %}
-            </div>
-            {% endfor %}
-          {% endfor %}
-        </div>
-      </div>
-    </div>
-  </details>
+  {% include "accounts/staff_monthly_calendar.html" %}
 
 </div>
 
@@ -693,4 +627,78 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 {% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script>
+(function () {
+  var calendarSelector = '[data-staff-monthly-calendar]';
+  var isLoading = false;
+
+  async function loadCalendar(targetUrl, options) {
+    options = options || {};
+    var currentCalendar = document.querySelector(calendarSelector);
+    if (!currentCalendar || isLoading) return;
+
+    var pageUrl = new URL(targetUrl, window.location.href);
+    pageUrl.searchParams.delete('calendar_fragment');
+    var fragmentUrl = new URL(pageUrl.href);
+    fragmentUrl.searchParams.set('calendar_fragment', '1');
+
+    isLoading = true;
+    currentCalendar.classList.add('is-calendar-loading');
+    currentCalendar.setAttribute('aria-busy', 'true');
+
+    try {
+      var response = await window.fetch(fragmentUrl.href, {
+        credentials: 'same-origin',
+        headers: { 'Accept': 'text/html', 'X-Requested-With': 'XMLHttpRequest' }
+      });
+      if (!response.ok) throw new Error('Calendar could not be refreshed.');
+
+      var html = await response.text();
+      var parsed = new DOMParser().parseFromString(html, 'text/html');
+      var replacement = parsed.querySelector(calendarSelector);
+      if (!replacement) throw new Error('Calendar response was incomplete.');
+
+      if (options.updateHistory) {
+        window.history.pushState({}, '', pageUrl.pathname + pageUrl.search + pageUrl.hash);
+      }
+      replacement.setAttribute('aria-busy', 'false');
+      replacement.classList.add('calendar-month-enter');
+      currentCalendar.replaceWith(replacement);
+
+      if (options.direction) {
+        var focusTarget = replacement.querySelector('[data-calendar-direction="' + options.direction + '"]');
+        if (focusTarget) focusTarget.focus();
+      }
+      window.requestAnimationFrame(function () {
+        replacement.classList.remove('calendar-month-enter');
+      });
+    } catch (error) {
+      currentCalendar.classList.remove('is-calendar-loading');
+      currentCalendar.setAttribute('aria-busy', 'false');
+      if (options.fallback) window.location.assign(pageUrl.href);
+    } finally {
+      isLoading = false;
+    }
+  }
+
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest('a[data-calendar-month-link]');
+    if (!link) return;
+    event.preventDefault();
+    loadCalendar(link.href, {
+      updateHistory: true,
+      direction: link.dataset.calendarDirection,
+      fallback: true
+    });
+  });
+
+  window.addEventListener('popstate', function () {
+    loadCalendar(window.location.href, { fallback: true });
+  });
+}());
+</script>
 {% endblock %}

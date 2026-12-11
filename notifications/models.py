@@ -47,6 +47,15 @@ class Notification(models.Model):
         auto_now_add=True,
         help_text='Timestamp when this notification was created.',
     )
+    is_deleted = models.BooleanField(
+        default=False,
+        help_text='True when the recipient moved this notification to the recycle bin.',
+    )
+    deleted_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='Timestamp when the notification was moved to the recycle bin.',
+    )
 
     class Meta:
         verbose_name = 'Notification'
@@ -60,6 +69,10 @@ class Notification(models.Model):
             models.Index(
                 fields=['recipient', 'is_read', 'created_at'],
                 name='notif_recip_read_ts_idx',
+            ),
+            models.Index(
+                fields=['recipient', 'is_deleted', 'created_at'],
+                name='notif_recip_del_ts_idx',
             ),
         ]
 

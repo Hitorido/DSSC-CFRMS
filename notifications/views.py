@@ -1,8 +1,12 @@
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
-from django.http import HttpResponseNotAllowed
+from django.db.models import Count, Q
+from django.http import HttpResponseNotAllowed, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from config.list_utils import filter_query_string, paginate_queryset
 from .models import Notification
@@ -25,7 +29,7 @@ def notification_list_view(request):
     """
     notifications = (
         Notification.objects
-        .filter(recipient=request.user)
+        .filter(recipient=request.user, is_deleted=False)
         .select_related('reservation', 'reservation__facility', 'reservation__requested_by')
         .order_by('-created_at')
     )
@@ -65,7 +69,7 @@ def mark_notification_read_view(request, pk):
     if request.method != 'POST':
         return HttpResponseNotAllowed(['POST'])
 
-    notification = get_object_or_404(Notification, pk=pk)
+    notification = get_object_or_404(Notification, pk=pk, is_deleted=False)
 
     if notification.recipient != request.user:
         raise PermissionDenied('You can only manage your own notifications.')
@@ -97,6 +101,103 @@ def mark_all_notifications_read_view(request):
     Notification.objects.filter(
         recipient=request.user,
         is_read=False,
+        is_deleted=False,
     ).update(is_read=True)
 
     return redirect('notifications:notification_list')
+
+
+def _safe_return_url(request):
+    """Return a same-host redirect target from a notification form."""
+    next_url = request.POST.get('next', '')
+    if url_has_allowed_host_and_scheme(
+        url=next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return next_url
+    return reverse('home')
+
+
+@login_required
+def delete_notification_view(request, pk):
+    """Move one of the current user's notifications to the recycle bin."""
+    if request.method != 'POST':
+        return HttpResponseNotAllowed(['POST'])
+
+    notification = get_object_or_404(
+        Notification,
+        pk=pk,
+        recipient=request.user,
+        is_deleted=False,
+    )
+    notification.is_deleted = True
+    notification.deleted_at = timezone.now()
+    notification.save(update_fields=['is_deleted', 'deleted_at'])
+
+    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+        counts = Notification.objects.filter(recipient=request.user).aggregate(
+            unread=Count('pk', filter=Q(is_deleted=False, is_read=False)),
+            active=Count('pk', filter=Q(is_deleted=False)),
+            deleted=Count('pk', filter=Q(is_deleted=True)),
+        )
+        return JsonResponse({
+            'deleted': True,
+            'unread_count': counts['unread'],
+            'active_count': counts['active'],
+            'deleted_count': counts['deleted'],
+        })
+
+    return redirect(_safe_return_url(request))
+
+
+@login_required
+def recycle_bin_view(request):
+    """Show deleted notifications owned by the signed-in user."""
+    notifications = (
+        Notification.objects
+        .filter(recipient=request.user, is_deleted=True)
+        .select_related('reservation', 'reservation__facility')
+        .order_by('-deleted_at', '-created_at')
+    )
+    pagination = paginate_queryset(notifications, request.GET.get('page'))
+    return render(request, 'notifications/recycle_bin.html', {
+        'notifications': pagination['page_obj'],
+        **pagination,
+    })
+
+
+@login_required
+def restore_notification_view(request, pk):
+    """Restore one of the current user's notifications from the recycle bin."""
+    if request.method != 'POST':
+        return HttpResponseNotAllowed(['POST'])
+
+    notification = get_object_or_404(
+        Notification,
+        pk=pk,
+        recipient=request.user,
+        is_deleted=True,
+    )
+    notification.is_deleted = False
+    notification.deleted_at = None
+    notification.save(update_fields=['is_deleted', 'deleted_at'])
+    messages.success(request, 'Notification restored.')
+    return redirect('notifications:recycle_bin')
+
+
+@login_required
+def permanently_delete_notification_view(request, pk):
+    """Permanently remove one of the current user's binned notifications."""
+    if request.method != 'POST':
+        return HttpResponseNotAllowed(['POST'])
+
+    notification = get_object_or_404(
+        Notification,
+        pk=pk,
+        recipient=request.user,
+        is_deleted=True,
+    )
+    notification.delete()
+    messages.success(request, 'Notification permanently deleted.')
+    return redirect('notifications:recycle_bin')

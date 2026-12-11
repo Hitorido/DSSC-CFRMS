@@ -506,112 +506,7 @@
 </div>
 {% endif %}
 
-<details class="cfrms-card facility-calendar-card dashboard-month-calendar mb-4" aria-labelledby="dashboardCalendarHeading" open>
-  <summary class="card-header-bar dashboard-calendar-summary d-flex align-items-center justify-content-between gap-3">
-    <span id="dashboardCalendarHeading"><i class="bi bi-calendar3 me-2"></i>Monthly Reservation Calendar</span>
-    <span class="dashboard-calendar-summary-meta">
-      <span class="badge bg-light text-dark fw-normal">
-        {{ dashboard_calendar_reservation_count }} reservation{{ dashboard_calendar_reservation_count|pluralize }}
-      </span>
-      <i class="bi bi-chevron-down dashboard-calendar-toggle-icon" aria-hidden="true"></i>
-    </span>
-  </summary>
-  <div class="p-3 p-md-4">
-    <div class="facility-calendar-toolbar">
-      <a class="btn btn-outline-secondary btn-sm" href="?calendar_month={{ dashboard_calendar_previous_month }}" aria-label="Previous month">
-        <i class="bi bi-chevron-left" aria-hidden="true"></i><span class="d-none d-sm-inline ms-1">Previous</span>
-      </a>
-      <h2>{{ dashboard_calendar_month }}</h2>
-      <a class="btn btn-outline-secondary btn-sm" href="?calendar_month={{ dashboard_calendar_next_month }}" aria-label="Next month">
-        <span class="d-none d-sm-inline me-1">Next</span><i class="bi bi-chevron-right" aria-hidden="true"></i>
-      </a>
-    </div>
-
-    <div class="facility-calendar-legend" aria-label="Reservation status legend">
-      <span><i class="legend-dot legend-pending"></i>Pending</span>
-      <span><i class="legend-dot legend-approved"></i>Approved</span>
-      <span><i class="legend-dot legend-completed"></i>Completed</span>
-      <span><i class="legend-dot legend-rejected"></i>Declined</span>
-      <span><i class="legend-dot legend-cancelled"></i>Cancelled</span>
-      {% if user.is_student_role %}
-      <span class="ms-auto d-flex align-items-center gap-2" style="font-size:.78rem;">
-        <span class="d-flex align-items-center gap-1"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#28a745;"></span>Low</span>
-        <span class="d-flex align-items-center gap-1"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#ffc107;"></span>Medium</span>
-        <span class="d-flex align-items-center gap-1"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#dc3545;"></span>High</span>
-        <span class="text-muted">campus activity</span>
-      </span>
-      {% endif %}
-    </div>
-
-    <p class="facility-calendar-note">
-      {% if user.is_student_role %}
-      Showing campus-wide reservations for this month. Color indicates daily activity level — hover a date to see bookings.
-      {% elif user.is_reservation_reviewer %}
-      Showing student reservations available to your reviewer role. Select an event to view its details.
-      {% else %}
-      Reservations scheduled for this month are shown here.
-      {% endif %}
-      {% if user.is_student_role %}Select an empty date from today onward, then choose a facility to book.{% endif %}
-    </p>
-
-    {% if not dashboard_calendar_reservation_count %}
-    <div class="alert alert-light border mb-3" role="status">No reservations are scheduled for {{ dashboard_calendar_month }}.</div>
-    {% endif %}
-
-    <div class="facility-calendar-scroll">
-      <div class="facility-calendar-grid" role="grid" aria-label="{{ dashboard_calendar_month }} reservations">
-        {% for weekday in dashboard_calendar_weekdays %}
-        <div class="facility-calendar-weekday" role="columnheader">{{ weekday }}</div>
-        {% endfor %}
-
-        {% for week in dashboard_calendar_weeks %}
-          {% for day in week %}
-          <div id="home-calendar-day-{{ day.date|date:'Y-m-d' }}" class="facility-calendar-day{% if not day.in_month %} is-outside-month{% endif %}{% if day.is_today %} is-today{% endif %}{% if day.is_past %} is-past{% endif %}{% if user.is_student_role and day.color_code %} occupancy-{{ day.color_code }}{% endif %}" role="gridcell"{% if day.is_past %} aria-disabled="true"{% endif %}>
-            {% if user.is_student_role and day.in_month and not day.is_past %}
-            <a class="facility-calendar-day-action" href="{% url 'reservations:create_reservation' %}?date={{ day.date|date:'Y-m-d' }}" data-calendar-booking-date="{{ day.date|date:'Y-m-d' }}" aria-haspopup="dialog" aria-controls="homeFacilityPicker" aria-label="Choose a facility for {{ day.date|date:'F j, Y' }}">
-              <span style="background: linear-gradient(135deg, #2c3e50, #34495e); padding: 8px 16px; border-radius: 6px; display: inline-block; color: white; font-weight: 600; transition: all 0.2s ease;">Book a Facility <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
-            </a>
-            {% endif %}
-            <div class="facility-calendar-day-head">
-              <time datetime="{{ day.date|date:'Y-m-d' }}">{{ day.date.day }}</time>
-              {% if day.in_month and day.is_past %}<span class="facility-availability is-past">Past date</span>{% endif %}
-              {% if user.is_student_role and day.in_month and day.event_count > 0 %}
-              <span class="calendar-day-occupancy-badge" aria-label="{{ day.event_count }} booking{{ day.event_count|pluralize }} today">{{ day.event_count }}</span>
-              {% endif %}
-            </div>
-            {% if user.is_student_role and day.in_month and day.events %}
-            <div class="facility-calendar-tooltip" role="tooltip" aria-label="Reservations for {{ day.date|date:'F j' }}">
-              <div class="tooltip-occupancy">{{ day.event_count }} booking{{ day.event_count|pluralize }} &middot; {{ day.color_code|upper|default:"NONE" }} activity</div>
-              {% for event in day.events|slice:":5" %}
-              <div class="tooltip-item"><strong>{{ event.start_time|time:'H:i' }}&ndash;{{ event.end_time|time:'H:i' }}</strong> {{ event.facility_name|truncatechars:20 }}</div>
-              {% endfor %}
-              {% if day.event_count > 5 %}<div class="tooltip-item text-muted">+{{ day.event_count|add:"-5" }} more</div>{% endif %}
-            </div>
-            {% endif %}
-            {% if day.in_month %}
-            <div class="facility-calendar-events">
-              {% for event in day.events %}
-              {% if event.can_view_details and not day.is_past %}
-              <a class="facility-calendar-event-link" href="{% url 'reservations:reservation_detail' event.reservation_id %}" aria-label="View {{ event.label|lower }} reservation for {{ event.facility_name }} from {{ event.start_time|time:'H:i' }} to {{ event.end_time|time:'H:i' }}">
-              {% endif %}
-              <div class="facility-calendar-event event-{{ event.status_class }}" title="{{ event.facility_name }} &middot; {{ event.start_time|time:'H:i' }}&ndash;{{ event.end_time|time:'H:i' }} &middot; {{ event.label }}">
-                <strong>{{ event.start_time|time:'H:i' }}&ndash;{{ event.end_time|time:'H:i' }}</strong>
-                <span>{{ event.facility_name|truncatechars:24 }}</span>
-                <span>{{ event.label }}{% if event.requester_name %} &middot; {{ event.requester_name|truncatechars:20 }}{% endif %}</span>
-              </div>
-              {% if event.can_view_details and not day.is_past %}
-              </a>
-              {% endif %}
-              {% endfor %}
-            </div>
-            {% endif %}
-          </div>
-          {% endfor %}
-        {% endfor %}
-      </div>
-    </div>
-  </div>
-</details>
+{% include "home_monthly_calendar.html" %}
 
 {% if user.is_student_role %}
 <dialog id="homeFacilityPicker" class="calendar-facility-picker" data-min-date="{% now 'Y-m-d' %}" aria-labelledby="homeFacilityPickerTitle" aria-describedby="homeFacilityPickerDescription">
@@ -1555,4 +1450,81 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 {% endif %}
+<script>
+(function () {
+  var calendarSelector = '[data-home-monthly-calendar]';
+  var isLoading = false;
+
+  async function loadCalendar(targetUrl, options) {
+    options = options || {};
+    var calendar = document.querySelector(calendarSelector);
+    if (!calendar || isLoading) return;
+
+    var pageUrl = new URL(targetUrl, window.location.href);
+    pageUrl.searchParams.delete('calendar_fragment');
+    var fragmentUrl = new URL(pageUrl.href);
+    fragmentUrl.searchParams.set('calendar_fragment', '1');
+
+    isLoading = true;
+    calendar.classList.add('is-calendar-loading');
+    calendar.setAttribute('aria-busy', 'true');
+
+    try {
+      var response = await window.fetch(fragmentUrl.href, {
+        credentials: 'same-origin',
+        headers: { 'Accept': 'text/html', 'X-Requested-With': 'XMLHttpRequest' }
+      });
+      if (!response.ok) throw new Error('Calendar could not be refreshed.');
+
+      var html = await response.text();
+      var parsed = new DOMParser().parseFromString(html, 'text/html');
+      var replacement = parsed.querySelector(calendarSelector);
+      if (!replacement) throw new Error('Calendar response was incomplete.');
+
+      if (options.updateHistory) {
+        window.history.pushState({}, '', pageUrl.pathname + pageUrl.search + pageUrl.hash);
+      }
+      replacement.setAttribute('aria-busy', 'false');
+      replacement.classList.add('calendar-month-enter');
+      calendar.replaceWith(replacement);
+
+      if (options.direction) {
+        var focusTarget = replacement.querySelector('[data-calendar-direction="' + options.direction + '"]');
+        if (focusTarget) focusTarget.focus();
+      }
+      window.requestAnimationFrame(function () {
+        replacement.classList.remove('calendar-month-enter');
+      });
+    } catch (error) {
+      calendar.classList.remove('is-calendar-loading');
+      calendar.setAttribute('aria-busy', 'false');
+      var status = calendar.querySelector('[data-calendar-refresh-status]');
+      if (!status) {
+        status = document.createElement('div');
+        status.className = 'alert alert-warning mt-3 mb-0';
+        status.setAttribute('role', 'status');
+        status.setAttribute('data-calendar-refresh-status', '');
+        calendar.appendChild(status);
+      }
+      status.textContent = 'The calendar could not be updated. Please try again.';
+    } finally {
+      isLoading = false;
+    }
+  }
+
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest('a[data-home-calendar-month-link]');
+    if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    loadCalendar(link.href, {
+      updateHistory: true,
+      direction: link.dataset.calendarDirection
+    });
+  });
+
+  window.addEventListener('popstate', function () {
+    loadCalendar(window.location.href);
+  });
+}());
+</script>
 {% endblock %}

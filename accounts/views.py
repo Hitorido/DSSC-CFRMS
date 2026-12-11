@@ -23,6 +23,83 @@ from .models import User
 logger = logging.getLogger(__name__)
 
 
+def _staff_monthly_calendar_context(reservation_qs, today, calendar_month_value=''):
+    """Build the data used by the staff dashboard's monthly calendar."""
+    try:
+        calendar_year, calendar_month = (int(part) for part in calendar_month_value.split('-', 1))
+        if (
+            len(calendar_month_value) != 7
+            or not (1 <= calendar_month <= 12)
+            or not (2000 <= calendar_year <= 2100)
+        ):
+            raise ValueError
+    except (AttributeError, TypeError, ValueError):
+        calendar_year, calendar_month = today.year, today.month
+
+    month_start = date(calendar_year, calendar_month, 1)
+    month_end = date(calendar_year, calendar_month, calendar.monthrange(calendar_year, calendar_month)[1])
+    previous_month = (month_start - timedelta(days=1)).strftime('%Y-%m')
+    next_month = (month_end + timedelta(days=1)).strftime('%Y-%m')
+
+    events_by_date = {}
+    reservations = reservation_qs.filter(
+        reservation_date__range=(month_start, month_end),
+    ).select_related('facility', 'requested_by').order_by('reservation_date', 'start_time')
+
+    for reservation in reservations:
+        requester_name = reservation.requested_by.get_full_name() or reservation.requested_by.username
+        events_by_date.setdefault(reservation.reservation_date, []).append({
+            'reservation_id': reservation.pk,
+            'facility_name': reservation.facility.name,
+            'requester_name': requester_name,
+            'start_time': reservation.start_time,
+            'end_time': reservation.end_time,
+            'label': reservation.get_status_display(),
+            'status_class': reservation.status.lower(),
+            'kind': 'reservation',
+        })
+
+    maintenance_records = FacilityMaintenance.objects.filter(
+        maintenance_date__range=(month_start, month_end),
+        status=FacilityMaintenance.Status.SCHEDULED,
+    ).select_related('facility').order_by('maintenance_date', 'start_time')
+
+    for maintenance in maintenance_records:
+        events_by_date.setdefault(maintenance.maintenance_date, []).append({
+            'facility_name': maintenance.facility.name,
+            'start_time': maintenance.start_time,
+            'end_time': maintenance.end_time,
+            'label': 'Maintenance',
+            'status_class': 'maintenance',
+            'kind': 'maintenance',
+        })
+
+    weeks = []
+    for week in calendar.Calendar(firstweekday=6).monthdatescalendar(calendar_year, calendar_month):
+        weeks.append([
+            {
+                'date': day,
+                'in_month': day.month == calendar_month,
+                'is_today': day == today,
+                'is_past': day < today,
+                'events': sorted(events_by_date.get(day, []), key=lambda event: event['start_time']),
+                'event_count': len(events_by_date.get(day, [])),
+            }
+            for day in week
+        ])
+
+    return {
+        'dashboard_calendar_month': month_start.strftime('%B %Y'),
+        'dashboard_calendar_previous_month': previous_month,
+        'dashboard_calendar_next_month': next_month,
+        'dashboard_calendar_weeks': weeks,
+        'dashboard_calendar_weekdays': ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+        'dashboard_calendar_reservation_count': sum(
+            len(events) for events in events_by_date.values()
+        ),
+    }
+
+
 @login_required
 def home_view(request):
     """
@@ -166,6 +243,20 @@ def home_view(request):
             for day in week
         ])
 
+    calendar_context = {
+        'dashboard_calendar_month': calendar_month_start.strftime('%B %Y'),
+        'dashboard_calendar_previous_month': calendar_previous_month,
+        'dashboard_calendar_next_month': calendar_next_month,
+        'dashboard_calendar_weeks': dashboard_calendar_weeks,
+        'dashboard_calendar_weekdays': ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+        'dashboard_calendar_reservation_count': sum(
+            len(events) for events in calendar_events_by_date.values()
+        ),
+    }
+    if request.GET.get('calendar_fragment') == '1':
+        calendar_context['user'] = user
+        return render(request, 'home_monthly_calendar.html', calendar_context)
+
     reservation_summary = reservation_qs.aggregate(
         total=Count('pk'),
         pending=Count('pk', filter=Q(status=Reservation.Status.PENDING)),
@@ -200,15 +291,8 @@ def home_view(request):
         'home_prescriptive_status': None,
         'home_prescriptive_message': '',
         'home_prescriptive_source_note': '',
-        'dashboard_calendar_month': calendar_month_start.strftime('%B %Y'),
-        'dashboard_calendar_previous_month': calendar_previous_month,
-        'dashboard_calendar_next_month': calendar_next_month,
-        'dashboard_calendar_weeks': dashboard_calendar_weeks,
-        'dashboard_calendar_weekdays': ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
-        'dashboard_calendar_reservation_count': sum(
-            len(events) for events in calendar_events_by_date.values()
-        ),
     }
+    context.update(calendar_context)
 
     if show_dashboard_analytics:
         # The Faculty and Admin dashboards can use synthetic analytics data
@@ -408,6 +492,14 @@ def staff_dashboard_view(request):
     reservation_qs = Reservation.objects.filter(
         requested_by__role=User.Role.REQUESTER
     ).exclude(requested_by__user_type=User.UserType.FACULTY)
+
+    if request.GET.get('calendar_fragment') == '1':
+        calendar_context = _staff_monthly_calendar_context(
+            reservation_qs,
+            today,
+            request.GET.get('calendar_month', ''),
+        )
+        return render(request, 'accounts/staff_monthly_calendar.html', calendar_context)
     
     # Get today's reservations
     todays_reservations = reservation_qs.filter(
@@ -606,81 +698,6 @@ def staff_dashboard_view(request):
         status=Reservation.Status.PENDING
     ).count()
     
-    # Build calendar data (similar to home view)
-    calendar_month_value = request.GET.get('calendar_month', '')
-    try:
-        calendar_year, calendar_month = (int(part) for part in calendar_month_value.split('-', 1))
-        if (
-            len(calendar_month_value) != 7
-            or not (1 <= calendar_month <= 12)
-            or not (2000 <= calendar_year <= 2100)
-        ):
-            raise ValueError
-    except (TypeError, ValueError):
-        calendar_year, calendar_month = today.year, today.month
-
-    calendar_month_start = date(calendar_year, calendar_month, 1)
-    calendar_month_end = date(
-        calendar_year,
-        calendar_month,
-        calendar.monthrange(calendar_year, calendar_month)[1],
-    )
-    calendar_previous_month = (calendar_month_start - timedelta(days=1)).strftime('%Y-%m')
-    calendar_next_month = (calendar_month_end + timedelta(days=1)).strftime('%Y-%m')
-    
-    # Get calendar events
-    calendar_events_by_date = {}
-    calendar_reservations = reservation_qs.filter(
-        reservation_date__range=(calendar_month_start, calendar_month_end),
-    ).select_related('facility', 'requested_by').order_by('reservation_date', 'start_time')
-    
-    for reservation in calendar_reservations:
-        requester_name = reservation.requested_by.get_full_name() or reservation.requested_by.username
-        calendar_events_by_date.setdefault(reservation.reservation_date, []).append({
-            'reservation_id': reservation.pk,
-            'facility_name': reservation.facility.name,
-            'requester_name': requester_name,
-            'start_time': reservation.start_time,
-            'end_time': reservation.end_time,
-            'label': reservation.get_status_display(),
-            'status_class': reservation.status.lower(),
-            'kind': 'reservation',
-        })
-    
-    # Include maintenance records
-    calendar_maintenance = FacilityMaintenance.objects.filter(
-        maintenance_date__range=(calendar_month_start, calendar_month_end),
-        status=FacilityMaintenance.Status.SCHEDULED,
-    ).select_related('facility').order_by('maintenance_date', 'start_time')
-    
-    for maintenance in calendar_maintenance:
-        calendar_events_by_date.setdefault(maintenance.maintenance_date, []).append({
-            'facility_name': maintenance.facility.name,
-            'start_time': maintenance.start_time,
-            'end_time': maintenance.end_time,
-            'label': 'Maintenance',
-            'status_class': 'maintenance',
-            'kind': 'maintenance',
-        })
-    
-    # Build calendar grid
-    dashboard_calendar_weeks = []
-    for week in calendar.Calendar(firstweekday=6).monthdatescalendar(calendar_year, calendar_month):
-        dashboard_calendar_weeks.append([
-            {
-                'date': day,
-                'in_month': day.month == calendar_month,
-                'is_today': day == today,
-                'is_past': day < today,
-                'events': sorted(
-                    calendar_events_by_date.get(day, []),
-                    key=lambda event: event['start_time'],
-                ),
-                'event_count': len(calendar_events_by_date.get(day, [])),
-            }
-            for day in week
-        ])
-    
     context = {
         'user': user,
         'dashboard_title': 'Staff Dashboard',
@@ -696,15 +713,12 @@ def staff_dashboard_view(request):
         'facility_recommendations': facility_recommendations[:4],  # Limit to top 4 recommendations
         'pending_maintenance_count': pending_maintenance_count,
         'pending_reservation_count': pending_reservation_count,
-        'dashboard_calendar_month': calendar_month_start.strftime('%B %Y'),
-        'dashboard_calendar_previous_month': calendar_previous_month,
-        'dashboard_calendar_next_month': calendar_next_month,
-        'dashboard_calendar_weeks': dashboard_calendar_weeks,
-        'dashboard_calendar_weekdays': ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
-        'dashboard_calendar_reservation_count': sum(
-            len(events) for events in calendar_events_by_date.values()
-        ),
     }
+    context.update(_staff_monthly_calendar_context(
+        reservation_qs,
+        today,
+        request.GET.get('calendar_month', ''),
+    ))
     
     return render(request, 'accounts/staff_dashboard.html', context)
 
