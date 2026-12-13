@@ -408,7 +408,29 @@ def create_reservation_view(request):
             reservation = form.save(commit=False)
             reservation.requested_by = request.user
             try:
-                reservation.save()
+                with transaction.atomic():
+                    reservation.save()
+                    staff_users = User.objects.filter(
+                        role__in=(User.Role.STAFF, User.Role.ADMIN),
+                        is_active=True,
+                    )
+                    requester_name = (
+                        request.user.get_full_name() or request.user.username
+                    )
+                    message = (
+                        f'New reservation request from {requester_name} for '
+                        f'{reservation.facility.name} on {reservation.reservation_date} '
+                        f'from {reservation.start_time:%H:%M} to '
+                        f'{reservation.end_time:%H:%M} is awaiting review.'
+                    )
+                    Notification.objects.bulk_create([
+                        Notification(
+                            recipient=staff_user,
+                            reservation=reservation,
+                            message=message,
+                        )
+                        for staff_user in staff_users
+                    ])
                 messages.success(
                     request,
                     'Your reservation request has been submitted and is pending review.'

@@ -63,14 +63,22 @@ class FacilityCreateForm(forms.ModelForm):
         self.facility_types = FacilityType.objects.order_by('name')
 
     def clean_facility_type_name(self):
-        return self.cleaned_data['facility_type_name'].strip()
+        type_name = self.cleaned_data['facility_type_name'].strip()
+        if not type_name:
+            raise forms.ValidationError('Enter a facility type.')
+        return type_name
 
     def save(self, commit=True):
         facility = super().save(commit=False)
-        type_name = self.cleaned_data['facility_type_name']
-        facility.facility_type = FacilityType.objects.filter(name__iexact=type_name).first()
-        if facility.facility_type is None:
-            facility.facility_type = FacilityType.objects.create(name=type_name)
+        type_name = self.cleaned_data.get('facility_type_name', '').strip()
+        if not type_name:
+            raise forms.ValidationError({
+                'facility_type_name': 'Enter a facility type.',
+            })
+        facility.facility_type, _ = FacilityType.objects.get_or_create(
+            name__iexact=type_name,
+            defaults={'name': type_name},
+        )
         if commit:
             facility.save()
         return facility
