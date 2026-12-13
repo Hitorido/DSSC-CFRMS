@@ -226,6 +226,12 @@
   window.addEventListener('beforeunload', function () {
     if (!root.dataset.cfrmsPageLoading) showPage('Loading page…', lastKind);
   });
+  document.addEventListener('transitionend', function (event) {
+    if (
+      event.target && event.target.matches('.cfrms-main')
+      && event.propertyName === 'margin-left'
+    ) positionLoader();
+  });
   window.addEventListener('resize', positionLoader);
   window.addEventListener('pageshow', function (event) {
     if (event.persisted) {
@@ -243,7 +249,13 @@
     }
   });
 
-  window.CFRMSLoading = { showPage: showPage, hidePage: hidePage, beginRegion: beginRegion, navigate: navigate };
+  window.CFRMSLoading = {
+    showPage: showPage,
+    hidePage: hidePage,
+    beginRegion: beginRegion,
+    navigate: navigate,
+    reposition: positionLoader
+  };
   queuedRegions.forEach(function (task) {
     if (!task.done) task.finish = beginRegion(task.element, task.label);
   });
