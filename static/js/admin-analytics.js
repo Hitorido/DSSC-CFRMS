@@ -14,11 +14,50 @@
   function initializeIndicators() {
     if (typeof AnalyticsDataSource === 'undefined') {
       console.warn('AnalyticsDataSource module not loaded');
-      return;
     }
-    
+
     // AnalyticsDataSource module loaded - available for programmatic calls
     // See AdminAnalytics.fetchAndDisplayAnalytics() for dynamic indicator updates
+  }
+
+  function initializeSectionJumps() {
+    const navigation = document.querySelector('.admin-section-jumps');
+    if (!navigation) return;
+
+    const links = Array.from(navigation.querySelectorAll('[data-jump-target]'));
+    const sections = links
+      .map(link => document.getElementById(link.dataset.jumpTarget))
+      .filter(Boolean);
+
+    function activate(sectionId) {
+      links.forEach(link => {
+        const isActive = link.dataset.jumpTarget === sectionId;
+        link.classList.toggle('is-active', isActive);
+        if (isActive) {
+          link.setAttribute('aria-current', 'location');
+        } else {
+          link.removeAttribute('aria-current');
+        }
+      });
+    }
+
+    if (!('IntersectionObserver' in window)) {
+      activate(sections.length ? sections[0].id : '');
+      return;
+    }
+
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries
+        .filter(entry => entry.isIntersecting)
+        .sort((left, right) => left.boundingClientRect.top - right.boundingClientRect.top);
+      if (visible.length) activate(visible[0].target.id);
+    }, {
+      rootMargin: '-96px 0px -68% 0px',
+      threshold: 0
+    });
+
+    sections.forEach(section => observer.observe(section));
+    if (sections.length) activate(sections[0].id);
   }
   
   /**
@@ -130,7 +169,10 @@
   }
   
   // Initialize on DOM ready
-  document.addEventListener('DOMContentLoaded', initializeIndicators);
+  document.addEventListener('DOMContentLoaded', function() {
+    initializeIndicators();
+    initializeSectionJumps();
+  });
   
   // Export public API
   window.AdminAnalytics = {

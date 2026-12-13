@@ -106,6 +106,22 @@ class AdminDashboardAnalyticsTests(TestCase):
         self.assertContains(response, 'Accounts')
         self.assertContains(response, 'Admin Console')
 
+    def test_dashboard_section_jumps_target_existing_sections(self):
+        self.client.login(username='admin_user', password='testpass123')
+        response = self.client.get(reverse('accounts:admin_dashboard'))
+
+        self.assertContains(response, 'aria-label="Admin Console sections"')
+        for section_id in (
+            'admin-descriptive',
+            'admin-diagnostic',
+            'admin-predictive',
+            'admin-calendar',
+            'admin-prescriptive',
+            'admin-accounts',
+        ):
+            self.assertContains(response, f'id="{section_id}"')
+            self.assertContains(response, f'data-jump-target="{section_id}"')
+
     def test_dashboard_includes_analytics_overview(self):
         """Test that analytics overview is included in context."""
         self.client.login(username='admin_user', password='testpass123')

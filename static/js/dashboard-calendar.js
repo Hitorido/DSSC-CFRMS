@@ -21,31 +21,30 @@
     empty.textContent = options.length ? 'No facilities match your search.' : 'No facilities are currently available for booking.';
   }
 
-  document.querySelectorAll('[data-calendar-booking-date]').forEach(function (trigger) {
-    trigger.addEventListener('click', function (event) {
-      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      var value = trigger.dataset.calendarBookingDate;
-      if (value < dialog.dataset.minDate) {
-        event.preventDefault();
-        return;
-      }
-      if (typeof dialog.showModal !== 'function') return;
+  document.addEventListener('click', function (event) {
+    var trigger = event.target.closest('[data-calendar-booking-date]');
+    if (!trigger || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    var value = trigger.dataset.calendarBookingDate;
+    if (value < dialog.dataset.minDate) {
       event.preventDefault();
-      activeTrigger = trigger;
-      dateLabel.dateTime = value;
-      dateLabel.textContent = new Date(value + 'T00:00:00').toLocaleDateString(undefined, {
-        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
-      });
-      options.forEach(function (option) {
-        var bookingUrl = new URL(option.dataset.calendarBookingUrl, window.location.href);
-        bookingUrl.searchParams.set('date', value);
-        option.href = bookingUrl.href;
-      });
-      if (search) search.value = '';
-      filterFacilities();
-      dialog.showModal();
-      title.focus({ preventScroll: true });
+      return;
+    }
+    if (typeof dialog.showModal !== 'function') return;
+    event.preventDefault();
+    activeTrigger = trigger;
+    dateLabel.dateTime = value;
+    dateLabel.textContent = new Date(value + 'T00:00:00').toLocaleDateString(undefined, {
+      weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
     });
+    options.forEach(function (option) {
+      var bookingUrl = new URL(option.dataset.calendarBookingUrl, window.location.href);
+      bookingUrl.searchParams.set('date', value);
+      option.href = bookingUrl.href;
+    });
+    if (search) search.value = '';
+    filterFacilities();
+    dialog.showModal();
+    title.focus({ preventScroll: true });
   });
 
   if (search) search.addEventListener('input', filterFacilities);

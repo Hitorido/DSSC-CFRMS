@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}Recycle Bin{% endblock %}
+
+{% block content %}
+<div class="cfrms-page-header">
+  <h1><i class="bi bi-trash3 me-2"></i>Recycle bin</h1>
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+      <li class="breadcrumb-item"><a href="{% url 'home' %}">Home</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'accounts:settings' %}">Settings</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Recycle bin</li>
+    </ol>
+  </nav>
+</div>
+
+{% if messages %}
+<div class="mb-3" aria-live="polite">
+  {% for message in messages %}
+  <div class="alert alert-success mb-2" role="status">{{ message }}</div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="cfrms-card">
+  <div class="card-header-bar d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <span><i class="bi bi-bell me-2"></i>Deleted notifications</span>
+    <span class="badge bg-light text-dark fw-normal">
+      {{ paginator.count }} item{{ paginator.count|pluralize }}
+    </span>
+  </div>
+
+  {% if page_obj.object_list %}
+  <ul class="list-group list-group-flush recycle-bin-list">
+    {% for notif in notifications %}
+    <li class="list-group-item recycle-bin-item d-flex flex-wrap align-items-start gap-3 py-3">
+      <span class="recycle-bin-item-icon" aria-hidden="true"><i class="bi bi-bell-slash"></i></span>
+      <div class="flex-grow-1 min-width-0">
+        <div class="notification-message">{{ notif.message }}</div>
+        <div class="notification-meta text-muted mt-1">
+          <span><i class="bi bi-calendar3 me-1"></i>Received {{ notif.created_at|date:"M d, Y H:i" }}</span>
+          {% if notif.deleted_at %}
+            <span class="mx-1">&middot;</span>
+            <span>Moved here {{ notif.deleted_at|date:"M d, Y H:i" }}</span>
+          {% endif %}
+        </div>
+      </div>
+      <div class="recycle-bin-actions d-flex flex-wrap gap-2">
+        <form method="post" action="{% url 'notifications:restore' notif.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-arrow-counterclockwise me-1"></i>Restore
+          </button>
+        </form>
+        <form method="post" action="{% url 'notifications:delete_permanently' notif.pk %}"
+              onsubmit="return confirm('Permanently delete this notification? This cannot be undone.');">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-outline-danger">
+            <i class="bi bi-trash3 me-1"></i>Delete permanently
+          </button>
+        </form>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% include "includes/list_pagination.html" with range_select_id="recycleBinPageRange" %}
+  {% else %}
+  <div class="p-5 text-center text-muted recycle-bin-empty">
+    <i class="bi bi-trash3" aria-hidden="true"></i>
+    <h2 class="h5 mt-3">Your recycle bin is empty</h2>
+    <p class="mb-3">Notifications you remove from the bell menu will appear here.</p>
+    <a href="{% url 'accounts:settings' %}" class="btn btn-outline-secondary btn-sm">Back to settings</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

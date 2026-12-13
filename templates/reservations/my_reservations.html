@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}My Reservations{% endblock %}
 
@@ -47,10 +48,40 @@
         {% endfor %}
       </select>
     </div>
-    <div>
-      <label for="reservation-date" class="form-label">Date</label>
-      <input id="reservation-date" name="date" type="date" class="form-control"
-             value="{{ filters.date }}" onchange="this.form.requestSubmit()">
+    <div class="reservation-filter-date-picker" id="reservationDateFilter">
+      <label for="reservation-date" id="reservationDateFilterLabel" class="form-label">Date</label>
+      <input id="reservation-date" name="date" type="date"
+             class="form-control reservation-calendar-native"
+             value="{{ filters.date }}" aria-label="Filter reservations by date">
+      <button type="button" class="reservation-filter-date-trigger"
+              id="reservationDateFilterToggle" aria-expanded="false"
+              aria-haspopup="dialog" aria-controls="reservationDateFilterCalendar" hidden>
+        <span id="reservationDateFilterValue">Choose a date</span>
+        <i class="bi bi-calendar3" aria-hidden="true"></i>
+      </button>
+      <div id="reservationDateFilterCalendar"
+           class="reservation-date-calendar reservation-filter-date-calendar"
+           role="dialog" aria-label="Choose a reservation date" hidden>
+        <div class="reservation-date-toolbar">
+          <strong data-calendar-month aria-live="polite"></strong>
+          <div class="reservation-date-navigation">
+            <button type="button" data-calendar-previous aria-label="Previous month">
+              <i class="bi bi-chevron-left" aria-hidden="true"></i>
+            </button>
+            <button type="button" data-calendar-next aria-label="Next month">
+              <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+        <div class="reservation-date-weekdays" aria-hidden="true">
+          <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+        </div>
+        <div class="reservation-date-days" data-calendar-days role="group"></div>
+        <div class="reservation-date-footer">
+          <span><i aria-hidden="true"></i>Today</span>
+          <button type="button" data-calendar-today>Go to today</button>
+        </div>
+      </div>
     </div>
     <noscript><button type="submit" class="btn btn-outline-primary">Filter</button></noscript>
     <a href="{% url 'reservations:my_reservations' %}" class="btn btn-outline-secondary">Clear</a>
@@ -273,6 +304,70 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'js/reservation-calendar.js' %}?v=2"></script>
+<script>
+(function () {
+  var input = document.getElementById('reservation-date');
+  var wrapper = document.getElementById('reservationDateFilter');
+  var fieldLabel = document.getElementById('reservationDateFilterLabel');
+  var toggle = document.getElementById('reservationDateFilterToggle');
+  var display = document.getElementById('reservationDateFilterValue');
+  var calendar = document.getElementById('reservationDateFilterCalendar');
+  if (!input || !wrapper || !fieldLabel || !toggle || !display || !calendar || !window.createReservationCalendar) return;
+
+  var datePicker = window.createReservationCalendar(calendar, input, null);
+  calendar.hidden = true;
+  toggle.hidden = false;
+
+  function updateDateDisplay() {
+    if (!input.value) {
+      toggle.classList.remove('has-value');
+      display.textContent = 'Choose a date';
+      toggle.setAttribute('aria-label', 'Choose a reservation date');
+      return;
+    }
+    var parts = input.value.split('-').map(Number);
+    var selected = new Date(parts[0], parts[1] - 1, parts[2], 12);
+    var label = selected.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    toggle.classList.add('has-value');
+    display.textContent = label;
+    toggle.setAttribute('aria-label', 'Change reservation date, ' + label);
+  }
+
+  function setCalendarOpen(open) {
+    calendar.hidden = !open;
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) {
+      datePicker.refresh();
+      window.setTimeout(datePicker.focus, 0);
+    }
+  }
+
+  updateDateDisplay();
+  toggle.addEventListener('click', function () {
+    setCalendarOpen(calendar.hidden);
+  });
+  fieldLabel.addEventListener('click', function (event) {
+    event.preventDefault();
+    setCalendarOpen(true);
+  });
+  input.addEventListener('input', updateDateDisplay);
+  input.addEventListener('change', function () {
+    updateDateDisplay();
+    setCalendarOpen(false);
+    if (input.form && input.form.requestSubmit) input.form.requestSubmit();
+  });
+  document.addEventListener('click', function (event) {
+    if (!calendar.hidden && !wrapper.contains(event.target)) setCalendarOpen(false);
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !calendar.hidden) {
+      setCalendarOpen(false);
+      toggle.focus();
+    }
+  });
+}());
+</script>
 <script>
 (function () {
   document.querySelectorAll('.reservation-list-row[data-reservation-url]').forEach(function (row) {
