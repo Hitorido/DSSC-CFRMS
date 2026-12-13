@@ -512,6 +512,26 @@ class NotificationListViewTests(TestCase):
             response = self.client.get(reverse('notifications:notification_list'))
             self.assertEqual(response.status_code, 200)
 
+    def test_list_uses_legacy_rows_when_is_deleted_column_is_missing(self):
+        """The list remains readable when recycle-bin support is unavailable."""
+        original_filter = Notification.objects.filter
+
+        def filter_with_legacy_schema(*args, **kwargs):
+            if 'is_deleted' in kwargs:
+                raise OperationalError('missing is_deleted column')
+            return original_filter(*args, **kwargs)
+
+        self.client.force_login(self.user)
+        with patch(
+            'notifications.views.Notification.objects.filter',
+            side_effect=filter_with_legacy_schema,
+        ):
+            response = self.client.get(reverse('notifications:notification_list'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(self.notif, response.context['notifications'])
+        self.assertNotIn(self.other_notif, response.context['notifications'])
+
 
 class MarkNotificationReadTests(TestCase):
     """Tests for the mark-single-notification-read endpoint."""
@@ -597,6 +617,32 @@ class MarkNotificationReadTests(TestCase):
         )
         self.assertEqual(response.status_code, 404)
 
+    def test_mark_read_works_when_is_deleted_column_is_missing(self):
+        """Mark-read uses the legacy row without trying to filter by is_deleted."""
+        original_get = Notification.objects.get
+
+        def get_with_legacy_schema(*args, **kwargs):
+            if 'is_deleted' in kwargs:
+                raise ProgrammingError('missing is_deleted column')
+            return original_get(*args, **kwargs)
+
+        self.client.force_login(self.user)
+        with patch(
+            'notifications.views.Notification.objects.get',
+            side_effect=get_with_legacy_schema,
+        ):
+            response = self.client.post(
+                reverse('notifications:mark_read', kwargs={'pk': self.notif.pk})
+            )
+
+        self.assertRedirects(
+            response,
+            reverse('notifications:notification_list'),
+            fetch_redirect_response=False,
+        )
+        self.notif.refresh_from_db()
+        self.assertTrue(self.notif.is_read)
+
 
 class MarkAllNotificationsReadTests(TestCase):
     """Tests for the mark-all-read endpoint."""
@@ -658,6 +704,137 @@ class MarkAllNotificationsReadTests(TestCase):
             reverse('notifications:notification_list'),
             fetch_redirect_response=False,
         )
+
+    def test_mark_all_read_falls_back_when_is_deleted_column_is_missing(self):
+        """Mark-all-read remains available on a legacy notification table."""
+        original_filter = Notification.objects.filter
+
+        def filter_with_legacy_schema(*args, **kwargs):
+            if 'is_deleted' in kwargs:
+                raise OperationalError('missing is_deleted column')
+            return original_filter(*args, **kwargs)
+
+        self.client.force_login(self.user)
+        with patch(
+            'notifications.views.Notification.objects.filter',
+            side_effect=filter_with_legacy_schema,
+        ):
+            response = self.client.post(reverse('notifications:mark_all_read'))
+
+        self.assertRedirects(
+            response,
+            reverse('notifications:notification_list'),
+            fetch_redirect_response=False,
+        )
+        self.n1.refresh_from_db()
+        self.n2.refresh_from_db()
+        self.n_other.refresh_from_db()
+        self.assertTrue(self.n1.is_read)
+        self.assertTrue(self.n2.is_read)
+        self.assertFalse(self.n_other.is_read)
+
+
+class LegacyNotificationRecycleBinTests(TestCase):
+    """Recycle-bin handlers degrade safely when its schema is unavailable."""
+
+    def setUp(self):
+        self.client = Client()
+        self.user = User.objects.create_user(
+            username='legacy_recycle_user',
+            password='testpass123',
+            role=User.Role.REQUESTER,
+        )
+        self.notification = Notification.objects.create(
+            recipient=self.user,
+            message='Legacy schema notification.',
+        )
+
+    def test_recycle_bin_is_empty_when_is_deleted_column_is_missing(self):
+        original_filter = Notification.objects.filter
+
+        def filter_with_legacy_schema(*args, **kwargs):
+            if 'is_deleted' in kwargs:
+                raise ProgrammingError('missing is_deleted column')
+            return original_filter(*args, **kwargs)
+
+        self.client.force_login(self.user)
+        with patch(
+            'notifications.views.Notification.objects.filter',
+            side_effect=filter_with_legacy_schema,
+        ):
+            response = self.client.get(reverse('notifications:recycle_bin'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context['notifications']), [])
+
+    def test_delete_does_not_attempt_unsupported_soft_delete(self):
+        original_get = Notification.objects.get
+
+        def get_with_legacy_schema(*args, **kwargs):
+            if 'is_deleted' in kwargs:
+                raise OperationalError('missing is_deleted column')
+            return original_get(*args, **kwargs)
+
+        self.client.force_login(self.user)
+        with patch(
+            'notifications.views.Notification.objects.get',
+            side_effect=get_with_legacy_schema,
+        ):
+            with patch.object(
+                Notification,
+                'save',
+                side_effect=ProgrammingError('missing is_deleted column'),
+            ):
+                response = self.client.post(
+                    reverse(
+                        'notifications:delete',
+                        kwargs={'pk': self.notification.pk},
+                    )
+                )
+
+        self.assertRedirects(
+            response,
+            reverse('home'),
+            fetch_redirect_response=False,
+        )
+
+    def test_restore_and_permanent_delete_do_not_touch_legacy_rows(self):
+        original_get = Notification.objects.get
+
+        def get_with_legacy_schema(*args, **kwargs):
+            if 'is_deleted' in kwargs:
+                raise OperationalError('missing is_deleted column')
+            return original_get(*args, **kwargs)
+
+        self.client.force_login(self.user)
+        with patch(
+            'notifications.views.Notification.objects.get',
+            side_effect=get_with_legacy_schema,
+        ):
+            restore_response = self.client.post(
+                reverse(
+                    'notifications:restore',
+                    kwargs={'pk': self.notification.pk},
+                )
+            )
+            delete_response = self.client.post(
+                reverse(
+                    'notifications:delete_permanently',
+                    kwargs={'pk': self.notification.pk},
+                )
+            )
+
+        self.assertRedirects(
+            restore_response,
+            reverse('notifications:recycle_bin'),
+            fetch_redirect_response=False,
+        )
+        self.assertRedirects(
+            delete_response,
+            reverse('notifications:recycle_bin'),
+            fetch_redirect_response=False,
+        )
+        self.assertTrue(Notification.objects.filter(pk=self.notification.pk).exists())
 
 
 class UnreadCountContextProcessorTests(TestCase):
