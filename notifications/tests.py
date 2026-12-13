@@ -22,15 +22,19 @@ Covers:
     - Repeated invalid transition does not accumulate duplicate notifications
 """
 import datetime
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db import OperationalError, ProgrammingError
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from facilities.models import Facility, FacilityType
 from notifications.models import Notification
+from notifications.context_processors import unread_notification_count
 from reservations.models import Reservation
 
 User = get_user_model()
@@ -709,6 +713,35 @@ class UnreadCountContextProcessorTests(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(reverse('notifications:notification_list'))
         self.assertEqual(response.context['unread_notification_count'], 0)
+
+    def test_missing_is_deleted_column_falls_back_to_legacy_counts(self):
+        """An older schema without is_deleted remains safe for every request."""
+        Notification.objects.create(recipient=self.user, message='Unread 1.')
+        Notification.objects.create(recipient=self.user, message='Unread 2.')
+        Notification.objects.create(
+            recipient=self.user,
+            message='Read.',
+            is_read=True,
+        )
+        request = SimpleNamespace(user=self.user)
+
+        for database_error in (OperationalError, ProgrammingError):
+            with self.subTest(database_error=database_error.__name__):
+                with patch(
+                    'notifications.context_processors.Notification.objects.filter',
+                    wraps=Notification.objects.filter,
+                ) as filter_mock:
+                    with patch(
+                        'django.db.models.query.QuerySet.aggregate',
+                        side_effect=database_error('missing is_deleted column'),
+                    ):
+                        context = unread_notification_count(request)
+
+                self.assertEqual(context['unread_notification_count'], 2)
+                self.assertEqual(context['notification_total_count'], 3)
+                self.assertEqual(context['deleted_notification_count'], 0)
+                self.assertEqual(len(context['notification_preview']), 3)
+                filter_mock.assert_called_once_with(recipient=self.user)
 
 
 class NotificationReservationLinkTests(TestCase):

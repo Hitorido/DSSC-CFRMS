@@ -122,6 +122,38 @@ class AdminDashboardAnalyticsTests(TestCase):
             self.assertContains(response, f'id="{section_id}"')
             self.assertContains(response, f'data-jump-target="{section_id}"')
 
+    def test_dashboard_uses_plain_english_and_visual_summary_structure(self):
+        Reservation.objects.bulk_create([
+            Reservation(
+                requested_by=User.objects.get(username='user0'),
+                facility=self.facility,
+                purpose='Synthetic demo reservation',
+                reservation_date=timezone.localdate() + timedelta(days=10 + index),
+                start_time=timezone.now().time(),
+                end_time=timezone.now().time(),
+                status=Reservation.Status.COMPLETED,
+                is_synthetic=True,
+            )
+            for index in range(5)
+        ])
+        self.client.login(username='admin_user', password='testpass123')
+        response = self.client.get(reverse('accounts:admin_dashboard'))
+
+        self.assertContains(response, 'Busiest booking weekdays')
+        self.assertContains(response, 'Busiest booking hours')
+        self.assertContains(response, 'admin-metric-bar-track')
+        self.assertContains(response, 'admin-diagnostic-metric')
+        self.assertContains(response, 'admin-recommendation-target')
+        self.assertContains(response, 'Suggested action')
+        self.assertContains(response, 'Potential benefit')
+        self.assertContains(response, 'booking date')
+        self.assertContains(response, 'date requested')
+        self.assertNotContains(response, 'reservation_date')
+        self.assertNotContains(response, 'created_at.date()')
+        self.assertNotContains(response, 'PENDING/APPEAL')
+        self.assertNotContains(response, 'FacilityMaintenance')
+        self.assertNotContains(response, 'historical_mean')
+
     def test_dashboard_includes_analytics_overview(self):
         """Test that analytics overview is included in context."""
         self.client.login(username='admin_user', password='testpass123')
@@ -217,8 +249,8 @@ class AdminDashboardAnalyticsTests(TestCase):
         self.assertTrue(admin_recommendations)
         self.assertEqual(admin_recommendations[0]['priority'], 'MEDIUM')
         self.assertContains(admin_response, 'Demand is concentrated at Test Lab')
-        self.assertContains(admin_response, 'Target:')
-        self.assertContains(admin_response, 'Evidence:')
+        self.assertContains(admin_response, 'Where to act')
+        self.assertContains(admin_response, 'Evidence')
         self.assertContains(admin_response, 'Synthetic patterns are not observed campus behavior')
 
         home_response = self.client.get(reverse('home'))

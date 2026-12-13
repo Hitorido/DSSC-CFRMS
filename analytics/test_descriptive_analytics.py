@@ -100,8 +100,8 @@ class DescriptiveAnalyticsTests(TestCase):
         self.assertEqual(result['approval_rate_percent'], round(2 / reviewed * 100, 1))
         self.assertEqual(result['rejection_rate_percent'], round(1 / reviewed * 100, 1))
         self.assertEqual(result['cancellation_rate_percent'], round(1 / 6 * 100, 1))
-        self.assertIn('Approved + Completed + Rejected + Cancelled', result['rate_notes']['approval'])
-        self.assertIn('all reservations', result['rate_notes']['cancellation'])
+        self.assertIn('all reviewed requests', result['rate_notes']['approval'])
+        self.assertIn('all requests', result['rate_notes']['cancellation'])
 
     def test_facility_demand_uses_readable_names_and_share(self):
         result = compute_descriptive_analytics(self.today)
@@ -122,7 +122,8 @@ class DescriptiveAnalyticsTests(TestCase):
         self.assertGreater(lead['valid_count'], 0)
         self.assertIsNotNone(lead['mean_days'])
         self.assertGreaterEqual(lead['min_days'], 0)
-        self.assertIn('reservation_date', lead['note'])
+        self.assertIn('date requested', lead['note'])
+        self.assertIn('booking date', lead['note'])
 
     def test_utilization_is_not_occupancy_and_uses_operating_hours(self):
         result = compute_descriptive_analytics(self.today)
