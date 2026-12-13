@@ -20,6 +20,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from facilities.models import Facility, FacilityType
+from notifications.models import Notification
 from reservations.models import Reservation
 
 User = get_user_model()
@@ -142,6 +143,70 @@ class ReservationCreationViewTests(WorkflowTestBase):
         ).first()
         self.assertIsNotNone(new_res)
         self.assertEqual(new_res.status, Reservation.Status.PENDING)
+
+    def test_valid_post_notifies_active_staff_and_admins(self):
+        """A new request generates one review notification per active reviewer."""
+        faculty_user = User.objects.create_user(
+            username='faculty_reviewer',
+            password='testpass123',
+            role=User.Role.FACULTY,
+        )
+        self._post_valid()
+
+        reservation = Reservation.objects.get(
+            requested_by=self.requester,
+            purpose='New Event',
+        )
+        notifications = Notification.objects.filter(reservation=reservation)
+        self.assertEqual(notifications.count(), 2)
+        self.assertSetEqual(
+            set(notifications.values_list('recipient_id', flat=True)),
+            {self.staff_user.pk, self.admin_user.pk},
+        )
+        self.assertNotIn(
+            faculty_user.pk,
+            notifications.values_list('recipient_id', flat=True),
+        )
+        for notification in notifications:
+            self.assertIn('requester1', notification.message)
+            self.assertIn('Main Conference Room', notification.message)
+            self.assertIn(reservation.reservation_date.isoformat(), notification.message)
+            self.assertIn('14:00 to 16:00', notification.message)
+            self.assertIn('awaiting review', notification.message)
+
+    def test_inactive_reviewers_do_not_receive_new_request_notifications(self):
+        inactive_staff = User.objects.create_user(
+            username='inactive_staff',
+            password='testpass123',
+            role=User.Role.STAFF,
+            is_active=False,
+        )
+        self._post_valid()
+
+        reservation = Reservation.objects.get(
+            requested_by=self.requester,
+            purpose='New Event',
+        )
+        self.assertFalse(
+            Notification.objects.filter(
+                reservation=reservation,
+                recipient=inactive_staff,
+            ).exists()
+        )
+
+    def test_invalid_submission_does_not_notify_staff_or_admins(self):
+        before = Notification.objects.count()
+        self.client.force_login(self.requester)
+        response = self.client.post(reverse('reservations:create_reservation'), {
+            'facility': self.facility.pk,
+            'purpose': 'Invalid Event',
+            'reservation_date': self.day_after.isoformat(),
+            'start_time': '14:00',
+            'end_time': '13:00',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Notification.objects.count(), before)
 
     def test_requested_by_is_authenticated_user_not_post_data(self):
         """requested_by is set from session, not from any POST field."""
