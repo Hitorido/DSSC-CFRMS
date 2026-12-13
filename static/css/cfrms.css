@@ -2425,6 +2425,136 @@ html[data-theme="dark"] .reservation-time-error { color: #efaaa7; }
   color: var(--bs-table-color);
 }
 .admin-console-dashboard .admin-analytics-table tbody tr:nth-child(even) > * { background: #eef3f8; }
+.admin-metric-bars,
+.admin-share-list {
+  display: grid;
+  gap: .72rem;
+}
+.admin-metric-bar-row,
+.admin-share-row {
+  min-width: 0;
+  font-size: .82rem;
+}
+.admin-metric-bar-row strong,
+.admin-share-row strong {
+  flex: 0 0 auto;
+  color: var(--cfrms-ink);
+  font-size: .78rem;
+}
+.admin-metric-bar-track {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e6edf4;
+}
+.admin-metric-bar-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #4f84b3, #76aecf);
+}
+.admin-metric-bar-track-hour > span { background: linear-gradient(90deg, #6f65b5, #9a90d4); }
+.admin-metric-bar-track-share > span { background: linear-gradient(90deg, #2f8871, #64b89f); }
+.admin-maintenance-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .65rem;
+  margin: .8rem 0;
+}
+.admin-maintenance-summary > span {
+  display: flex;
+  min-height: 64px;
+  flex-direction: column;
+  justify-content: center;
+  padding: .65rem .75rem;
+  border: 1px solid var(--cfrms-border);
+  border-radius: 10px;
+  color: var(--cfrms-muted);
+  background: #f7f9fc;
+  font-size: .74rem;
+  line-height: 1.35;
+}
+.admin-maintenance-summary strong {
+  color: var(--cfrms-ink);
+  font-size: 1.15rem;
+  line-height: 1.1;
+}
+.admin-diagnostic-card-heading {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  margin-bottom: .75rem;
+}
+.admin-diagnostic-icon {
+  display: inline-grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border-radius: 10px;
+  color: #665ca8;
+  background: #eeebf8;
+}
+.admin-diagnostic-metric {
+  padding: .68rem .78rem;
+  border-left: 3px solid #8c82cb;
+  border-radius: 0 8px 8px 0;
+  color: var(--cfrms-ink);
+  background: #f5f3fb;
+  font-size: .86rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.admin-recommendation-icon {
+  display: inline-grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border-radius: 11px;
+  font-size: 1rem;
+}
+.admin-recommendation-icon.is-high { color: #a93a42; background: #fae9ea; }
+.admin-recommendation-icon.is-medium { color: #8a600d; background: #fff1d6; }
+.admin-recommendation-icon.is-low { color: #2d6689; background: #e7f2f8; }
+.admin-recommendation-target {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .65rem .75rem;
+  border: 1px solid #dce5ee;
+  border-radius: 10px;
+  background: #f7f9fc;
+  font-size: .78rem;
+}
+.admin-recommendation-target span,
+.admin-recommendation-detail > span {
+  color: var(--cfrms-muted);
+  font-size: .68rem;
+  font-weight: 750;
+  letter-spacing: .055em;
+  text-transform: uppercase;
+}
+.admin-recommendation-target strong {
+  color: var(--cfrms-ink);
+  text-align: right;
+}
+.admin-recommendation-detail {
+  height: 100%;
+  padding: .72rem .78rem;
+  border: 1px solid #e0e7ee;
+  border-radius: 10px;
+  background: #fff;
+}
+.admin-recommendation-detail p {
+  margin: .32rem 0 0;
+  color: var(--cfrms-ink);
+  font-size: .79rem;
+  line-height: 1.45;
+}
+.admin-recommendation-detail.is-action { border-left: 3px solid #4f84b3; }
+.admin-recommendation-detail.is-impact { border-left: 3px solid #4d987f; }
 .admin-console-dashboard .facility-calendar-card { border-color: #354b5e; }
 .admin-console-dashboard .facility-calendar-card .card-header-bar { background: linear-gradient(110deg, #203b52, #2b5270); }
 .admin-console-dashboard .facility-calendar-day { min-height: 92px; }
@@ -2476,6 +2606,18 @@ html[data-theme="dark"] .admin-console-dashboard .admin-analytics-table tbody tr
   background: #263d50;
 }
 html[data-theme="dark"] .admin-console-dashboard .facility-calendar-card { background: #182735; }
+html[data-theme="dark"] .admin-metric-bar-track { background: #2b4052; }
+html[data-theme="dark"] .admin-maintenance-summary > span,
+html[data-theme="dark"] .admin-recommendation-target,
+html[data-theme="dark"] .admin-recommendation-detail {
+  border-color: #34495b;
+  background: #1b2d3c;
+}
+html[data-theme="dark"] .admin-diagnostic-icon { color: #c7bff2; background: #302d49; }
+html[data-theme="dark"] .admin-diagnostic-metric { color: #e6eff6; background: #27263d; }
+html[data-theme="dark"] .admin-recommendation-icon.is-high { color: #f1aaa9; background: #492e32; }
+html[data-theme="dark"] .admin-recommendation-icon.is-medium { color: #f2d395; background: #443720; }
+html[data-theme="dark"] .admin-recommendation-icon.is-low { color: #acd8ef; background: #203b50; }
 .dashboard-analytics .metric-number { font-variant-numeric: tabular-nums lining-nums; }
 .dashboard-analytics .row.g-2 > [class*="col"] { min-width: 8rem; }
 .dashboard-analytics .row.g-2 > [class*="col"] > .cfrms-card { height: 100%; padding: .7rem .55rem !important; }
@@ -2528,6 +2670,7 @@ html[data-theme="dark"] .home-demand-forecast canvas { color-scheme: dark; }
   .admin-console-dashboard .admin-analytics-title { font-size: 1rem; }
   .admin-console-dashboard .admin-analytics-table { min-width: 700px; }
   .admin-console-dashboard .facility-calendar-day { min-height: 76px; }
+  .admin-maintenance-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-analytics .row.g-2 > [class*="col"] { min-width: 0; flex: 0 0 50%; max-width: 50%; }
 }
 @media (prefers-reduced-motion: reduce) {

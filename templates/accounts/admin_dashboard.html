@@ -122,34 +122,52 @@
   <div class="row g-3 mb-2">
     <div class="col-md-4">
       <div class="cfrms-card p-3 h-100">
-        <h3 class="h6">Peak booking weekdays</h3>
-        <ul class="list-unstyled small mb-0">
+        <h3 class="h6">Busiest booking weekdays</h3>
+        <p class="small text-muted mb-3">Share of requests in each recorded weekday.</p>
+        <div class="admin-metric-bars" aria-label="Busiest booking weekdays">
           {% for row in descriptive_analytics.peak_weekdays %}
-          <li class="d-flex justify-content-between"><span>{{ row.day }}</span><span>{{ row.count }} requests</span></li>
+          <div class="admin-metric-bar-row">
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+              <span>{{ row.day }}</span>
+              <strong class="metric-number">{{ row.count }}</strong>
+            </div>
+            <div class="admin-metric-bar-track" aria-hidden="true">
+              <span style="width:{% widthratio row.count descriptive_analytics.peak_weekdays.0.count 100 %}%"></span>
+            </div>
+          </div>
           {% empty %}
-          <li class="text-muted">No weekday pattern available.</li>
+          <p class="text-muted small mb-0">No weekday pattern is available.</p>
           {% endfor %}
-        </ul>
+        </div>
       </div>
     </div>
     <div class="col-md-4">
       <div class="cfrms-card p-3 h-100">
-        <h3 class="h6">Peak booking hours</h3>
-        <ul class="list-unstyled small mb-0">
+        <h3 class="h6">Busiest booking hours</h3>
+        <p class="small text-muted mb-3">Number of requests starting at each hour.</p>
+        <div class="admin-metric-bars" aria-label="Busiest booking hours">
           {% for row in descriptive_analytics.peak_hours %}
-          <li class="d-flex justify-content-between"><span>{{ row.hour }}</span><span>{{ row.count }} starts</span></li>
+          <div class="admin-metric-bar-row">
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+              <span>{{ row.hour }}</span>
+              <strong class="metric-number">{{ row.count }} starts</strong>
+            </div>
+            <div class="admin-metric-bar-track admin-metric-bar-track-hour" aria-hidden="true">
+              <span style="width:{% widthratio row.count descriptive_analytics.peak_hours.0.count 100 %}%"></span>
+            </div>
+          </div>
           {% empty %}
-          <li class="text-muted">No hour pattern available.</li>
+          <p class="text-muted small mb-0">No hour pattern is available.</p>
           {% endfor %}
-        </ul>
+        </div>
       </div>
     </div>
     <div class="col-md-4">
       <div class="cfrms-card p-3 h-100">
         <h3 class="h6">Booking lead time</h3>
         {% if descriptive_analytics.lead_time.valid_count %}
-        <p class="mb-1"><strong>{{ descriptive_analytics.lead_time.mean_days }}</strong> mean days · median {{ descriptive_analytics.lead_time.median_days }}</p>
-        <p class="small mb-1">Range {{ descriptive_analytics.lead_time.min_days }}–{{ descriptive_analytics.lead_time.max_days }} days (n={{ descriptive_analytics.lead_time.valid_count }})</p>
+        <p class="mb-1"><strong>{{ descriptive_analytics.lead_time.mean_days }}</strong> average days · median {{ descriptive_analytics.lead_time.median_days }}</p>
+        <p class="small mb-1">Date requested to booking date: {{ descriptive_analytics.lead_time.min_days }}–{{ descriptive_analytics.lead_time.max_days }} days ({{ descriptive_analytics.lead_time.valid_count }} records)</p>
         {% else %}
         <p class="small mb-1">No valid lead-time pairs.</p>
         {% endif %}
@@ -161,26 +179,43 @@
     <div class="col-md-6">
       <div class="cfrms-card p-3 h-100">
         <h3 class="h6">Most requested facilities</h3>
-        <p class="small text-muted">Reservation counts and share of all requests. Not occupancy.</p>
-        <ul class="list-unstyled small mb-0">
+        <p class="small text-muted">Request counts and share of all bookings. Not occupancy.</p>
+        <div class="admin-share-list">
           {% for row in descriptive_analytics.most_requested_facilities %}
-          <li class="d-flex justify-content-between"><span>{{ row.facility_name }}</span><span>{{ row.reservation_count }} ({{ row.share_percent }}%)</span></li>
+          <div class="admin-share-row">
+            <div class="d-flex align-items-center justify-content-between gap-2">
+              <span>{{ row.facility_name }}</span>
+              <strong class="metric-number">{{ row.reservation_count }} <span class="text-muted fw-normal">({{ row.share_percent }}%)</span></strong>
+            </div>
+            <div class="admin-metric-bar-track admin-metric-bar-track-share" aria-hidden="true">
+              <span style="width:{{ row.share_percent }}%"></span>
+            </div>
+          </div>
           {% empty %}
-          <li class="text-muted">No facility demand data.</li>
+          <p class="text-muted small mb-0">No facility request data is available.</p>
           {% endfor %}
-        </ul>
+        </div>
       </div>
     </div>
     <div class="col-md-6">
       <div class="cfrms-card p-3 h-100">
         <h3 class="h6">Least requested facilities</h3>
-        <ul class="list-unstyled small mb-0">
+        <p class="small text-muted">Facilities with the fewest recorded requests.</p>
+        <div class="admin-share-list">
           {% for row in descriptive_analytics.least_requested_facilities %}
-          <li class="d-flex justify-content-between"><span>{{ row.facility_name }}</span><span>{{ row.reservation_count }} ({{ row.share_percent }}%)</span></li>
+          <div class="admin-share-row">
+            <div class="d-flex align-items-center justify-content-between gap-2">
+              <span>{{ row.facility_name }}</span>
+              <strong class="metric-number">{{ row.reservation_count }} <span class="text-muted fw-normal">({{ row.share_percent }}%)</span></strong>
+            </div>
+            <div class="admin-metric-bar-track admin-metric-bar-track-share" aria-hidden="true">
+              <span style="width:{{ row.share_percent }}%"></span>
+            </div>
+          </div>
           {% empty %}
-          <li class="text-muted">No facility demand data.</li>
+          <p class="text-muted small mb-0">No facility request data is available.</p>
           {% endfor %}
-        </ul>
+        </div>
       </div>
     </div>
   </div>
@@ -191,7 +226,12 @@
         {% if not descriptive_analytics.maintenance.available %}
         <p class="small text-muted mb-0" role="status">Maintenance records are unavailable because the optional maintenance table is not accessible.</p>
         {% else %}
-        <p class="mb-1 small">Total {{ descriptive_analytics.maintenance.total }} · Scheduled/ongoing {{ descriptive_analytics.maintenance.scheduled }} · Completed {{ descriptive_analytics.maintenance.completed }} · Cancelled {{ descriptive_analytics.maintenance.cancelled }}</p>
+        <div class="admin-maintenance-summary" aria-label="Maintenance schedule summary">
+          <span><strong class="metric-number">{{ descriptive_analytics.maintenance.total }}</strong> total</span>
+          <span><strong class="metric-number">{{ descriptive_analytics.maintenance.scheduled }}</strong> scheduled or ongoing</span>
+          <span><strong class="metric-number">{{ descriptive_analytics.maintenance.completed }}</strong> completed</span>
+          <span><strong class="metric-number">{{ descriptive_analytics.maintenance.cancelled }}</strong> cancelled</span>
+        </div>
         {% if descriptive_analytics.maintenance.facilities_with_records %}
         <ul class="list-unstyled small mb-2">
           {% for row in descriptive_analytics.maintenance.facilities_with_records %}
@@ -200,7 +240,7 @@
         </ul>
         {% endif %}
         {% if descriptive_analytics.maintenance.facilities_under_maintenance %}
-        <p class="small mb-0">Facility status MAINTENANCE: {{ descriptive_analytics.maintenance.facilities_under_maintenance|join:", " }}</p>
+        <p class="small mb-0">Currently marked for maintenance: {{ descriptive_analytics.maintenance.facilities_under_maintenance|join:", " }}</p>
         {% else %}
         <p class="small text-muted mb-0">No facility currently has status Under Maintenance. Equipment condition is not inferred.</p>
         {% endif %}
@@ -224,14 +264,17 @@
     {% for finding in diagnostic_analytics.findings %}
     <div class="col-12 col-lg-6">
       <div class="cfrms-card p-3 h-100">
-        <h3 class="h6 mb-1">{{ finding.title }}</h3>
-        <p class="mb-1"><strong>{{ finding.metric }}</strong></p>
+        <div class="admin-diagnostic-card-heading">
+          <span class="admin-diagnostic-icon" aria-hidden="true"><i class="bi bi-bar-chart-line"></i></span>
+          <h3 class="h6 mb-0">{{ finding.title }}</h3>
+        </div>
+        <p class="admin-diagnostic-metric mb-2">{{ finding.metric }}</p>
         <p class="small text-muted mb-0">{{ finding.interpretation }}</p>
       </div>
     </div>
     {% endfor %}
   </div>
-  <p class="small text-muted mt-2 mb-0">{{ diagnostic_analytics.concentration.caveat }} Lead buckets for rejection: same day (0 days), short notice (1–3), advance (4+). A blank rate means the denominator was zero.</p>
+  <p class="small text-muted mt-2 mb-0">{{ diagnostic_analytics.concentration.caveat }} Rejection groups: same day, short notice (1–3 days), and advance notice (4+ days). A blank rate means there were no comparable requests.</p>
 </section>
 {% endif %}
 
@@ -254,14 +297,20 @@
       <div class="row g-3 mb-3">
         <div class="col-6 col-lg-3"><div class="text-muted small">30-day forecast</div><div class="fs-4 fw-bold">{% if demand_forecast_data.forecast_30_day != None %}{{ demand_forecast_data.forecast_30_day }}{% else %}n/a{% endif %}</div><small class="text-muted">Confirmed reservations · exact 30-day total</small></div>
         <div class="col-6 col-lg-3"><div class="text-muted small">90-day forecast</div><div class="fs-4 fw-bold">{% if demand_forecast_data.forecast_90_day != None %}{{ demand_forecast_data.forecast_90_day }}{% else %}n/a{% endif %}</div><small class="text-muted">Confirmed reservations · exact 90-day total</small></div>
-        <div class="col-6 col-lg-3"><div class="text-muted small">Direction</div><div class="fs-5 fw-bold">{{ demand_forecast_data.direction|default:"Unknown" }}</div><small class="text-muted">Selected: {{ demand_forecast_data.selected_model|default:"none" }}</small></div>
+        <div class="col-6 col-lg-3"><div class="text-muted small">Direction</div><div class="fs-5 fw-bold">{{ demand_forecast_data.direction|default:"Unknown" }}</div><small class="text-muted">Method:
+          {% if demand_forecast_data.selected_model == 'historical_mean' %}Historical average
+          {% elif demand_forecast_data.selected_model == 'linear_trend' %}Linear trend
+          {% elif demand_forecast_data.selected_model == 'seasonal_naive_lag4' %}Seasonal pattern
+          {% elif demand_forecast_data.selected_model == 'insufficient_data' %}Not enough history
+          {% else %}{{ demand_forecast_data.selected_model|default:"Not available" }}{% endif %}
+        </small></div>
         <div class="col-6 col-lg-3"><div class="text-muted small">Holdout error</div><div class="small">MAE {{ demand_forecast_data.mae|default:"n/a" }} · baseline {{ demand_forecast_data.baseline_mae|default:"n/a" }}</div><small class="text-muted">WAPE {% if demand_forecast_data.wape != None %}{% widthratio demand_forecast_data.wape 1 100 %}%{% else %}n/a{% endif %} · in-sample R² {{ demand_forecast_data.r_squared_in_sample|default:"n/a" }} (fit, not confidence)</small></div>
       </div>
       <p class="small mb-2">
         Forecast input is {{ demand_forecast_data.synthetic_count }} synthetic and {{ demand_forecast_data.operational_count }} operational confirmed reservations (Approved + Completed).
         {% if demand_forecast_data.is_mixed %}This mixed series is not actual DSSC historical behavior; the synthetic portion must not be interpreted as observed campus demand.{% elif demand_forecast_data.synthetic_count %}Synthetic patterns are not actual DSSC historical behavior.{% else %}This forecast uses operational reservation records only.{% endif %}
       </p>
-      <p class="small mb-2">{{ demand_forecast_data.reliability_reason }} {{ demand_forecast_data.method }} {% if demand_forecast_data.forecast_data and demand_forecast_data.forecast_data.0.upper != None %}The chart band is ±1.96 × holdout residual SD.{% else %}No forecast interval is shown because there are insufficient holdout residuals.{% endif %}</p>
+      <p class="small mb-2">{{ demand_forecast_data.reliability_reason }} {% if demand_forecast_data.forecast_data and demand_forecast_data.forecast_data.0.upper != None %}The chart band is ±1.96 × holdout residual SD.{% else %}No forecast interval is shown because there are insufficient holdout residuals.{% endif %}</p>
       <p class="small mb-3">
         {% if demand_forecast_data.comparison_30_day %}30-day projection {{ demand_forecast_data.comparison_30_day.projected_count }} vs prior 30 days {{ demand_forecast_data.comparison_30_day.historical_count }}{% if demand_forecast_data.comparison_30_day.change_percent != None %} ({{ demand_forecast_data.comparison_30_day.change_percent }}%){% endif %}.{% else %}30-day historical comparison unavailable (insufficient coverage).{% endif %}
         {% if demand_forecast_data.comparison_90_day %}90-day projection {{ demand_forecast_data.comparison_90_day.projected_count }} vs prior 90 days {{ demand_forecast_data.comparison_90_day.historical_count }}{% if demand_forecast_data.comparison_90_day.change_percent != None %} ({{ demand_forecast_data.comparison_90_day.change_percent }}%){% endif %}.{% else %}90-day historical comparison unavailable (insufficient coverage).{% endif %}
@@ -552,21 +601,26 @@ document.addEventListener('DOMContentLoaded', function() {
       <div class="cfrms-card p-3">
         <div class="d-flex align-items-start gap-3">
           <div class="flex-grow-1">
-            <div class="d-flex align-items-center gap-2 mb-2">
-              <h3 class="h6 mb-0">{{ rec.title }}</h3>
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+              <div class="d-flex align-items-center gap-2">
+                <span class="admin-recommendation-icon {% if rec.priority == 'HIGH' %}is-high{% elif rec.priority == 'MEDIUM' %}is-medium{% else %}is-low{% endif %}" aria-hidden="true">
+                  <i class="bi {% if rec.priority == 'HIGH' %}bi-exclamation-triangle-fill{% elif rec.priority == 'MEDIUM' %}bi-info-circle-fill{% else %}bi-lightbulb-fill{% endif %}"></i>
+                </span>
+                <h3 class="h6 mb-0">{{ rec.title }}</h3>
+              </div>
               <span class="badge {% if rec.priority == 'HIGH' %}bg-danger{% elif rec.priority == 'MEDIUM' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}">
                 {{ rec.priority|upper }}
               </span>
             </div>
-            <p class="small mb-2"><strong>Target:</strong> {{ rec.target }}</p>
-            <p class="text-muted small mb-2">{{ rec.explanation }}</p>
-            {% if rec.evidence %}<p class="small mb-2"><strong>Evidence:</strong> {{ rec.evidence }}</p>{% endif %}
-            <div class="row g-2">
+            <div class="admin-recommendation-target mb-3"><span>Where to act</span><strong>{{ rec.target }}</strong></div>
+            <p class="text-muted small mb-3">{{ rec.explanation }}</p>
+            {% if rec.evidence %}<div class="admin-recommendation-detail"><span>Evidence</span><p>{{ rec.evidence }}</p></div>{% endif %}
+            <div class="row g-3 mt-0">
               <div class="col-md-6">
-                <small><strong>Action:</strong> {{ rec.action }}</small>
+                <div class="admin-recommendation-detail is-action"><span>Suggested action</span><p>{{ rec.action }}</p></div>
               </div>
               <div class="col-md-6">
-                <small><strong>Impact:</strong> {{ rec.impact }}</small>
+                <div class="admin-recommendation-detail is-impact"><span>Potential benefit</span><p>{{ rec.impact }}</p></div>
               </div>
             </div>
           </div>

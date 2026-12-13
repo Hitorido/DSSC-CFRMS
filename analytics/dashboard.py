@@ -219,7 +219,7 @@ def compute_descriptive_analytics(today: date | None = None) -> dict:
             'median_days': round(float(median), 1),
             'min_days': lead_days[0],
             'max_days': lead_days[-1],
-            'note': 'Lead time = reservation_date − created_at.date() in days. Negative or missing dates are excluded.',
+            'note': 'Lead time is the number of days from the date requested to the booking date. Negative or missing dates are excluded.',
         }
     else:
         lead_time = {
@@ -228,7 +228,7 @@ def compute_descriptive_analytics(today: date | None = None) -> dict:
             'median_days': None,
             'min_days': None,
             'max_days': None,
-            'note': 'No valid created_at / reservation_date pairs for lead time.',
+            'note': 'No valid date-requested and booking-date pairs are available for lead time.',
         }
 
     maintenance_available = True
@@ -291,9 +291,9 @@ def compute_descriptive_analytics(today: date | None = None) -> dict:
         'rejection_rate_percent': round(rejection_rate * 100, 1),
         'cancellation_rate_percent': round(cancellation_rate * 100, 1),
         'rate_notes': {
-            'approval': 'Denominator = reviewed = Approved + Completed + Rejected + Cancelled. Numerator = Approved + Completed. Pending and Appeal are excluded.',
-            'rejection': 'Denominator = reviewed (Approved + Completed + Rejected + Cancelled). Numerator = Rejected.',
-            'cancellation': 'Denominator = all reservations (including Pending and Appeal). Numerator = Cancelled.',
+            'approval': 'Approved and completed requests divided by all reviewed requests. Pending and appeal requests are excluded.',
+            'rejection': 'Rejected requests divided by all reviewed requests.',
+            'cancellation': 'Cancelled requests divided by all requests, including pending and appeal requests.',
         },
         'avg_scheduled_hour_utilization_percent': round(avg_util, 1),
         'peak_facility': peak_facility['facility_name'] if peak_facility else 'N/A',
@@ -314,7 +314,7 @@ def compute_descriptive_analytics(today: date | None = None) -> dict:
             'prior_14_days': daily_prior,
             'delta': daily_delta,
             'delta_percent': daily_delta_percent,
-            'note': 'Counts use reservation_date in two consecutive 14-day windows ending today.',
+            'note': 'Counts compare the latest 14 booking days with the previous 14 booking days.',
         },
         'facility_volume': volume_by_facility,
         'most_requested_facilities': most_requested,
@@ -541,7 +541,7 @@ def compute_diagnostic_analytics(today: date | None = None) -> dict:
         'scheduled_on_peak_weekday': 0,
         'scheduled_total': 0,
         'peak_hour_overlaps': 0,
-        'note': 'Uses stored FacilityMaintenance rows only.',
+        'note': 'Uses stored maintenance schedules only.',
     }
     try:
         windows = list(
@@ -605,15 +605,15 @@ def compute_diagnostic_analytics(today: date | None = None) -> dict:
         ),
         'interpretation': (
             'Rejection is concentrated where the reviewed count is shown. '
-            'Blank rejection_reason values are not filled in, and a higher rate is not treated as a cause.'
+            'Blank reason fields are not filled in, and a higher rate is not treated as a cause.'
         ),
     })
     findings.append({
         'title': 'Pending backlog age',
         'metric': (
-            f'{len(pending_ages)} open pending/appeal rows; mean age {mean_age} days; '
+            f'{len(pending_ages)} open pending and appeal requests; mean age {mean_age} days; '
             f'{stale_pending} at least 7 days old; {pending_upcoming} on upcoming dates; {pending_past} on past dates.'
-            if pending_ages else 'No pending or appeal rows with a usable created_at.'
+            if pending_ages else 'No pending or appeal requests have a usable date requested.'
         ),
         'interpretation': 'Past-dated pending rows still occupy the queue even though the scheduled date has passed.',
     })
@@ -1203,7 +1203,7 @@ def _build_recommendations(descriptive, diagnostic, predictive):
         priority = 'HIGH' if past_due or stale >= 5 or pending_count >= 20 else 'MEDIUM'
         mean_age = pending.get('mean_age_days')
         evidence = (
-            f'{pending_count} PENDING/APPEAL rows; {stale} are at least 7 days old; '
+            f'{pending_count} pending and appeal requests; {stale} are at least 7 days old; '
             f'{upcoming} have upcoming dates; {past_due} have past dates; '
             f'mean age {mean_age if mean_age is not None else "unavailable"} days '
             'for rows with usable creation dates.'
@@ -1322,7 +1322,7 @@ def _build_recommendations(descriptive, diagnostic, predictive):
                 'The stored maintenance windows overlap a high-volume weekday or hour. '
                 'This is a time-window association, not proof of a booking conflict or equipment condition.'
             ),
-            f'Review the affected FacilityMaintenance records and, when feasible, move them to {quiet_window}.',
+            f'Review the affected maintenance schedules and, when feasible, move them to {quiet_window}.',
             'May reduce overlap between recorded maintenance windows and busy booking periods.',
             'Stored scheduled maintenance windows',
         ))
@@ -1352,6 +1352,12 @@ def _build_recommendations(descriptive, diagnostic, predictive):
             ),
         )
         reliability = predictive.get('reliability', 'Low')
+        model_label = {
+            'historical_mean': 'Historical average',
+            'linear_trend': 'Linear trend',
+            'seasonal_naive_lag4': 'Seasonal pattern',
+            'insufficient_data': 'Not enough history',
+        }.get(predictive.get('selected_model'), 'Selected forecast method')
         projected = (
             comparison.get('projected_count') if comparison
             else predictive.get(f'forecast_{days}_day')
@@ -1387,13 +1393,13 @@ def _build_recommendations(descriptive, diagnostic, predictive):
             evidence = (
                 f'{days}-day projection {projected} vs prior {days}-day count {historical}'
                 f'{f" ({change:+.1f}%)" if change is not None else " (percentage change unavailable because the historical count is zero)"}; '
-                f'model {predictive.get("selected_model")}, reliability {reliability}, '
+                f'forecast method {model_label}, reliability {reliability}, '
                 f'holdout MAE {predictive.get("mae")}, baseline MAE {predictive.get("baseline_mae")}.'
             )
         else:
             evidence = (
                 f'Direction {predictive.get("direction")}; {days}-day projection {projected}; '
-                f'model {predictive.get("selected_model")}, reliability {reliability}, '
+                f'forecast method {model_label}, reliability {reliability}, '
                 f'holdout MAE {predictive.get("mae")}, baseline MAE {predictive.get("baseline_mae")}.'
             )
         recommendations.append(_recommendation(
