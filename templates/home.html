@@ -671,12 +671,12 @@
   {% if home_analytics_kpis %}
   <p class="small text-muted mb-3">{{ home_analytics_kpis.total_reservations }} reservations ({{ home_analytics_kpis.synthetic_count }} synthetic · {{ home_analytics_kpis.operational_count }} operational). Scheduled-hour utilization {{ home_analytics_kpis.avg_scheduled_hour_utilization_percent }}% is booked hours ÷ operating hours, not occupancy. {% if home_analytics_kpis.is_mixed %}Synthetic patterns are not actual DSSC historical behavior; the mixed sample is not representative of actual campus demand.{% elif home_analytics_kpis.synthetic_count %}Synthetic patterns are not actual DSSC historical behavior.{% else %}Counts use operational reservation records.{% endif %}</p>
   <div class="row g-2 mb-3">
-    <div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Pending</div><strong>{{ home_analytics_kpis.pending_count }}</strong></div></div>
-    <div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Approved</div><strong>{{ home_analytics_kpis.approved_count }}</strong></div></div>
-    <div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Completed</div><strong>{{ home_analytics_kpis.completed_count }}</strong></div></div>
-    <div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Rejected</div><strong>{{ home_analytics_kpis.rejected_count }}</strong></div></div>
-    <div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Cancelled</div><strong>{{ home_analytics_kpis.cancelled_count }}</strong></div></div>
-    {% if home_analytics_kpis.appeal_count != None %}<div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Appeal</div><strong>{{ home_analytics_kpis.appeal_count }}</strong></div></div>{% endif %}
+    <div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Pending</div><strong class="metric-number">{{ home_analytics_kpis.pending_count }}</strong></div></div>
+    <div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Approved</div><strong class="metric-number">{{ home_analytics_kpis.approved_count }}</strong></div></div>
+    <div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Completed</div><strong class="metric-number">{{ home_analytics_kpis.completed_count }}</strong></div></div>
+    <div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Rejected</div><strong class="metric-number">{{ home_analytics_kpis.rejected_count }}</strong></div></div>
+    <div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Cancelled</div><strong class="metric-number">{{ home_analytics_kpis.cancelled_count }}</strong></div></div>
+    {% if home_analytics_kpis.appeal_count != None %}<div class="col"><div class="cfrms-card p-2 text-center"><div class="small text-muted">Appeal</div><strong class="metric-number">{{ home_analytics_kpis.appeal_count }}</strong></div></div>{% endif %}
   </div>
   {% endif %}
 
@@ -832,7 +832,7 @@
 
 {# ── Predictive & Prescriptive Analytics — Admin/Staff only ──────────── #}
 {% if demand_forecast_data and user.is_reservation_reviewer %}
-<section class="mb-4" aria-labelledby="homeDemandForecastHeading">
+<section class="mb-4 home-demand-forecast" aria-labelledby="homeDemandForecastHeading">
   <div class="cfrms-card">
     <div class="card-header-bar d-flex align-items-center justify-content-between gap-2">
       <span id="homeDemandForecastHeading">
@@ -893,7 +893,7 @@
                 <i class="bi {% if rec.priority == 'HIGH' %}bi-exclamation-triangle-fill{% elif rec.priority == 'MEDIUM' %}bi-info-circle-fill{% else %}bi-lightbulb-fill{% endif %}"></i>
               </span>
               <div class="flex-grow-1">
-                <div class="d-flex align-items-center gap-2 mb-1">
+                <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
                   <span class="fw-semibold" style="font-size:.9rem;">{{ rec.title }}</span>
                   <span class="badge {% if rec.priority == 'HIGH' %}bg-danger{% elif rec.priority == 'MEDIUM' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}" style="font-size:.7rem;">{{ rec.priority|upper }}</span>
                 </div>

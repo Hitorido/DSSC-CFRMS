@@ -2197,6 +2197,230 @@ html[data-theme="dark"] .reservation-time-apply { color: #102c3c; }
 html[data-theme="dark"] .reservation-time-option.is-selected:focus-visible { outline-color: #102c3c; }
 html[data-theme="dark"] .reservation-time-error { color: #efaaa7; }
 
+/* Admin Console and projector-facing analytics */
+.admin-console-dashboard {
+  --admin-layer-descriptive: #6ea8d5;
+  --admin-layer-diagnostic: #8c82cb;
+  --admin-layer-predictive: #57b9a2;
+  --admin-layer-prescriptive: #e2ad58;
+  --admin-layer-calendar: #7799c2;
+}
+.admin-section-jumps {
+  position: sticky;
+  top: calc(var(--cfrms-topbar-h, 68px) + .5rem);
+  z-index: 1020;
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  margin: 0 0 1.35rem;
+  padding: .55rem .65rem;
+  overflow-x: auto;
+  border: 1px solid var(--cfrms-border);
+  border-radius: 13px;
+  background: var(--cfrms-surface);
+  box-shadow: 0 8px 24px rgba(13, 30, 48, .1);
+  scrollbar-width: thin;
+}
+.admin-section-jumps-label {
+  flex: 0 0 auto;
+  padding: 0 .45rem;
+  color: var(--cfrms-muted);
+  font-size: .72rem;
+  font-weight: 750;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.admin-section-jumps a {
+  flex: 0 0 auto;
+  padding: .48rem .7rem;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--cfrms-ink);
+  font-size: .78rem;
+  font-weight: 650;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color .16s ease, background-color .16s ease, border-color .16s ease;
+}
+.admin-section-jumps a:hover,
+.admin-section-jumps a:focus-visible,
+.admin-section-jumps a.is-active {
+  border-color: #47647c;
+  color: #f0f7fc;
+  background: #29465d;
+}
+.admin-section-jumps a:focus-visible { outline: 2px solid #82c9ee; outline-offset: 2px; }
+.admin-analytics-section,
+.admin-accounts-section { scroll-margin-top: calc(var(--cfrms-topbar-h, 68px) + 5.4rem); }
+.admin-analytics-title {
+  display: flex;
+  min-height: 2.45rem;
+  align-items: center;
+  padding: .38rem .8rem;
+  border-left: 4px solid var(--admin-layer-accent, #6ea8d5);
+  border-radius: 0 8px 8px 0;
+  color: var(--cfrms-ink) !important;
+  background: rgba(110, 168, 213, .1);
+  font-weight: 750;
+  letter-spacing: -.015em;
+}
+.admin-analytics-descriptive { --admin-layer-accent: var(--admin-layer-descriptive); }
+.admin-analytics-diagnostic { --admin-layer-accent: var(--admin-layer-diagnostic); }
+.admin-analytics-predictive { --admin-layer-accent: var(--admin-layer-predictive); }
+.admin-analytics-prescriptive { --admin-layer-accent: var(--admin-layer-prescriptive); }
+.admin-analytics-calendar { --admin-layer-accent: var(--admin-layer-calendar); }
+.admin-analytics-diagnostic .admin-analytics-title { background: rgba(140, 130, 203, .12); }
+.admin-analytics-predictive .admin-analytics-title { background: rgba(87, 185, 162, .12); }
+.admin-analytics-prescriptive .admin-analytics-title { background: rgba(226, 173, 88, .12); }
+.admin-console-dashboard .cfrms-card {
+  border-color: #cfdae5;
+}
+.admin-console-dashboard .metric-number,
+.admin-console-dashboard .admin-analytics-table td:not(:first-child),
+.admin-console-dashboard .facility-calendar-day-head time {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.admin-console-dashboard .metric-number { letter-spacing: -.025em; }
+.admin-console-dashboard .admin-analytics-table {
+  --bs-table-color: #344a60;
+  --bs-table-bg: #f7f9fc;
+  --bs-table-border-color: #dce5ee;
+  --bs-table-striped-bg: #eef3f8;
+  --bs-table-hover-bg: #e8f0f6;
+  color: var(--bs-table-color);
+  background: var(--bs-table-bg);
+}
+.admin-console-dashboard .admin-analytics-table thead th {
+  position: sticky;
+  top: 0;
+  padding: .8rem .9rem;
+  border-bottom-width: 1px;
+  color: #c4d2de;
+  background: #20384b;
+  font-size: .72rem;
+  letter-spacing: .035em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.admin-console-dashboard .admin-analytics-table tbody td {
+  padding: .72rem .9rem;
+  border-color: var(--bs-table-border-color);
+  color: var(--bs-table-color);
+}
+.admin-console-dashboard .admin-analytics-table tbody tr:nth-child(even) > * { background: #eef3f8; }
+.admin-console-dashboard .facility-calendar-card { border-color: #354b5e; }
+.admin-console-dashboard .facility-calendar-card .card-header-bar { background: linear-gradient(110deg, #203b52, #2b5270); }
+.admin-console-dashboard .facility-calendar-day { min-height: 92px; }
+.admin-console-dashboard .facility-calendar-day.is-today { box-shadow: inset 0 0 0 2px #e2ad58; }
+.admin-console-dashboard .admin-analytics-prescriptive .badge {
+  min-width: 5.1rem;
+  padding: .42rem .65rem;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 999px;
+  font-size: .69rem;
+  font-weight: 800;
+  letter-spacing: .055em;
+  text-align: center;
+}
+.admin-console-dashboard .admin-analytics-prescriptive .cfrms-card,
+.dashboard-analytics .dashboard-chart-card,
+.dashboard-analytics .row > [class*="col"] > .cfrms-card {
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.admin-console-dashboard .admin-analytics-prescriptive .cfrms-card:hover,
+.dashboard-analytics .dashboard-chart-card:hover,
+.dashboard-analytics .row > [class*="col"] > .cfrms-card:hover {
+  transform: translateY(-2px);
+  border-color: #718ba2;
+  box-shadow: 0 15px 32px rgba(10, 25, 40, .15);
+}
+html[data-theme="dark"] .admin-console-dashboard .admin-analytics-title {
+  color: #e6eff6 !important;
+  background: rgba(110, 168, 213, .16);
+}
+html[data-theme="dark"] .admin-analytics-diagnostic .admin-analytics-title { background: rgba(140, 130, 203, .17); }
+html[data-theme="dark"] .admin-analytics-predictive .admin-analytics-title { background: rgba(87, 185, 162, .16); }
+html[data-theme="dark"] .admin-analytics-prescriptive .admin-analytics-title { background: rgba(226, 173, 88, .16); }
+html[data-theme="dark"] .admin-console-dashboard .admin-analytics-table {
+  --bs-table-color: #d7e2eb;
+  --bs-table-bg: #182735;
+  --bs-table-border-color: #34485a;
+  --bs-table-striped-bg: #1d3040;
+  --bs-table-hover-bg: #263d50;
+  color: var(--bs-table-color);
+  background: var(--bs-table-bg);
+}
+html[data-theme="dark"] .admin-console-dashboard .admin-analytics-table tbody tr:nth-child(even) > * {
+  color: #d7e2eb;
+  background: #1d3040;
+}
+html[data-theme="dark"] .admin-console-dashboard .admin-analytics-table tbody tr:hover > * {
+  color: #f0f6fa;
+  background: #263d50;
+}
+html[data-theme="dark"] .admin-console-dashboard .facility-calendar-card { background: #182735; }
+.dashboard-analytics .metric-number { font-variant-numeric: tabular-nums lining-nums; }
+.dashboard-analytics .row.g-2 > [class*="col"] { min-width: 8rem; }
+.dashboard-analytics .row.g-2 > [class*="col"] > .cfrms-card { height: 100%; padding: .7rem .55rem !important; }
+.dashboard-analytics .row.g-2 strong { display: block; margin-top: .12rem; font-size: clamp(1.05rem, 1.5vw, 1.35rem); }
+.dashboard-analytics .dashboard-chart-card { border-color: #d9e2eb; }
+.dashboard-analytics .dashboard-chart-heading { min-height: 3rem; }
+.dashboard-analytics .dashboard-chart-wrap { min-height: 210px; }
+.dashboard-analytics .dashboard-chart-wrap-compact { min-height: 230px; }
+.dashboard-analytics .dashboard-chart-wrap-facilities { min-height: 220px; }
+.dashboard-analytics + .chart-info-dialog { scroll-margin-top: 5rem; }
+.home-demand-forecast,
+[aria-labelledby="homeRecommendationsHeading"] { scroll-margin-top: calc(var(--cfrms-topbar-h, 68px) + 1rem); }
+.home-demand-forecast .cfrms-card,
+[aria-labelledby="homeRecommendationsHeading"] .cfrms-card { border-color: #d9e2eb; }
+.home-demand-forecast .metric-number { font-variant-numeric: tabular-nums lining-nums; }
+.home-demand-forecast canvas { max-height: 290px; }
+.admin-console-dashboard .cfrms-card:hover { border-color: #8aa0b4; }
+
+html[data-theme="dark"] .admin-section-jumps {
+  border-color: #34495b;
+  background: rgba(20, 35, 48, .96);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .28);
+}
+html[data-theme="dark"] .admin-section-jumps a { color: #d3e0e9; }
+html[data-theme="dark"] .admin-section-jumps a:hover,
+html[data-theme="dark"] .admin-section-jumps a:focus-visible,
+html[data-theme="dark"] .admin-section-jumps a.is-active {
+  border-color: #527b96;
+  color: #f0f7fc;
+  background: #29465d;
+}
+html[data-theme="dark"] .admin-console-dashboard .cfrms-card { border-color: #34495b; }
+html[data-theme="dark"] .admin-console-dashboard .admin-analytics-prescriptive .cfrms-card:hover,
+html[data-theme="dark"] .dashboard-analytics .dashboard-chart-card:hover,
+html[data-theme="dark"] .dashboard-analytics .row > [class*="col"] > .cfrms-card:hover {
+  border-color: #5b778e;
+  box-shadow: 0 15px 32px rgba(0, 0, 0, .3);
+}
+html[data-theme="dark"] .dashboard-analytics .dashboard-chart-card,
+html[data-theme="dark"] .home-demand-forecast .cfrms-card,
+html[data-theme="dark"] [aria-labelledby="homeRecommendationsHeading"] .cfrms-card {
+  border-color: #34495b;
+}
+html[data-theme="dark"] .dashboard-analytics .dashboard-chart-wrap canvas,
+html[data-theme="dark"] .home-demand-forecast canvas { color-scheme: dark; }
+
+@media (max-width: 767.98px) {
+  .admin-section-jumps { top: calc(var(--cfrms-topbar-h, 68px) + .3rem); margin-inline: -.15rem; }
+  .admin-section-jumps-label { display: none; }
+  .admin-console-dashboard .admin-analytics-title { font-size: 1rem; }
+  .admin-console-dashboard .admin-analytics-table { min-width: 700px; }
+  .admin-console-dashboard .facility-calendar-day { min-height: 76px; }
+  .dashboard-analytics .row.g-2 > [class*="col"] { min-width: 0; flex: 0 0 50%; max-width: 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-section-jumps a,
+  .admin-console-dashboard .admin-analytics-prescriptive .cfrms-card,
+  .dashboard-analytics .dashboard-chart-card,
+  .dashboard-analytics .row > [class*="col"] > .cfrms-card { transition: none; }
+}
+
 @media (max-width: 575.98px) {
   .facility-calendar-toolbar h2 { font-size: .95rem; }
   .facility-calendar-day { min-height: 115px; padding: .35rem; }
